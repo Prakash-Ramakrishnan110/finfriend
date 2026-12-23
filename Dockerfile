@@ -8,10 +8,7 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/* \
     && printf "output_buffering = 4096\ndisplay_errors = Off\nlog_errors = On\n" > /usr/local/etc/php/conf.d/finfriend.ini
 
-ENV APACHE_DOCUMENT_ROOT=/var/www/html/files
-
-RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf \
-    && sed -ri -e 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf
+RUN printf "<VirtualHost *:80>\n\tDocumentRoot /var/www/html/files\n\tDirectoryIndex index.php index.html\n\t<Directory /var/www/html/files>\n\t\tOptions -Indexes +FollowSymLinks\n\t\tAllowOverride All\n\t\tRequire all granted\n\t</Directory>\n</VirtualHost>\n" > /etc/apache2/sites-available/000-default.conf
 
 WORKDIR /var/www/html
 COPY . /var/www/html

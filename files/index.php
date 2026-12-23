@@ -1,3 +1,170 @@
 <?php
-header("Location: customer_app/index.php");
-exit();
+require_once __DIR__ . '/library/ui_components.php';
+$apkAbs = __DIR__ . '/downloads/finfriend-customer.apk';
+$apkExists = file_exists($apkAbs);
+$apkSizeMb = $apkExists ? number_format(filesize($apkAbs) / (1024 * 1024), 1) . ' MB' : '';
+$dateStr = date('d M Y, h:i A');
+?>
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FinFriend — Micro-Lending Platform</title>
+  <link rel="icon" href="assets/images/brand/finfriend-icon.png">
+  <link rel="stylesheet" href="assets/css/finfriend-ui.css">
+  <style>
+    .ff-landing-wrap {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background:
+        linear-gradient(135deg, rgba(17, 17, 17, 0.72), rgba(17, 17, 17, 0.56)),
+        url('assets/images/brand/auth-bg.jpg') center/cover no-repeat fixed;
+    }
+    .ff-landing-main {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+    }
+    .ff-landing-card {
+      width: 100%;
+      max-width: 720px;
+      background: var(--ff-white);
+      border: 1px solid var(--ff-border);
+      border-top: 4px solid var(--ff-brand);
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+    }
+    .ff-portal-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 18px;
+    }
+    .ff-portal-card {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 16px;
+      border-radius: 12px;
+      border: 1px solid var(--ff-border);
+      background: var(--ff-bg);
+      text-decoration: none;
+      color: var(--ff-black);
+      transition: border-color 0.15s ease, transform 0.15s ease, background-color 0.15s ease;
+    }
+    .ff-portal-card:hover {
+      border-color: var(--ff-brand);
+      background: var(--ff-white);
+      transform: translateY(-2px);
+    }
+    .ff-portal-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--ff-white);
+      border: 1px solid var(--ff-border);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--ff-brand);
+    }
+    .ff-apk-banner {
+      margin-top: 18px;
+      padding: 16px;
+      border-radius: 12px;
+      border: 1px solid var(--ff-border);
+      background: var(--ff-bg);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    @media (max-width: 640px) {
+      .ff-portal-grid { grid-template-columns: 1fr; }
+      .ff-landing-card { padding: 20px; }
+    }
+  </style>
+</head>
+<body class="ff-landing-wrap">
+  <header style="background:var(--ff-white); border-bottom:1px solid var(--ff-border); padding:10px 20px; display:flex; align-items:center; justify-content:space-between;">
+    <div style="display:flex; align-items:center; gap:10px;">
+      <img src="assets/images/brand/finfriend-icon.png" alt="FinFriend" style="width:32px; height:32px; object-fit:contain;">
+      <div>
+        <div style="font-weight:800; font-size:17px; color:var(--ff-black); line-height:1.1;">FinFriend</div>
+        <div style="font-size:10px; font-weight:700; color:var(--ff-muted); text-transform:uppercase; letter-spacing:0.08em;">Micro-Lending Platform</div>
+      </div>
+    </div>
+    <span class="ff-header-clock">
+      <?= ff_svg_icon('cal') ?>
+      <span class="ff-clock-text"><?= htmlspecialchars($dateStr) ?></span>
+    </span>
+  </header>
+
+  <main class="ff-landing-main">
+    <div class="ff-landing-card">
+      <div style="display:flex; align-items:center; gap:12px; margin-bottom:10px;">
+        <img src="assets/images/brand/finfriend-icon.png" alt="FinFriend" style="width:42px; height:42px; object-fit:contain;">
+        <div>
+          <h1 style="margin:0; font-size:22px; font-weight:800; color:var(--ff-black);">Welcome to FinFriend</h1>
+          <p style="margin:2px 0 0; font-size:13px; color:var(--ff-muted);">Select your portal to sign in or download the Customer Android App</p>
+        </div>
+      </div>
+
+      <div class="ff-portal-grid">
+        <a href="admin_panel/" class="ff-portal-card">
+          <span class="ff-portal-icon"><?= ff_svg_icon('dashboard') ?></span>
+          <div>
+            <div style="font-weight:700; font-size:15px;">Admin Portal</div>
+            <div style="font-size:12px; color:var(--ff-muted);">KYC, loans &amp; reports</div>
+          </div>
+        </a>
+
+        <a href="partner_panel/" class="ff-portal-card">
+          <span class="ff-portal-icon"><?= ff_svg_icon('funds') ?></span>
+          <div>
+            <div style="font-weight:700; font-size:15px;">Partner Portal</div>
+            <div style="font-size:12px; color:var(--ff-muted);">Deposits, branches &amp; returns</div>
+          </div>
+        </a>
+
+        <a href="agent_app/" class="ff-portal-card">
+          <span class="ff-portal-icon"><?= ff_svg_icon('users') ?></span>
+          <div>
+            <div style="font-weight:700; font-size:15px;">Agent App</div>
+            <div style="font-size:12px; color:var(--ff-muted);">Field KYC &amp; collections</div>
+          </div>
+        </a>
+      </div>
+
+      <div class="ff-apk-banner">
+        <div style="display:flex; align-items:center; gap:12px;">
+          <span class="ff-portal-icon" style="color:var(--ff-black);"><?= ff_svg_icon('download') ?></span>
+          <div>
+            <div style="font-weight:700; font-size:14px; color:var(--ff-black);">Customer Android App (APK)</div>
+            <div style="font-size:12px; color:var(--ff-muted);">
+              Track KYC, loan offer &amp; repayments<?= $apkSizeMb !== '' ? ' · ' . htmlspecialchars($apkSizeMb) : '' ?>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <a href="customer_app/" class="ff-btn ff-btn-brand ff-btn-sm">
+            <?= ff_svg_icon('download') ?> Download APK
+          </a>
+          <a href="privacy.html" class="ff-btn ff-btn-outline ff-btn-sm">Privacy Policy</a>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer style="text-align:center; padding:14px; font-size:12px; color:#E5E7EB;">
+    &copy; <?= date('Y') ?> finfriend.fusionengine.in &middot; Fusion Engine Technology. All rights reserved.
+  </footer>
+</body>
+</html>
