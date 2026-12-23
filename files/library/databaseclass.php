@@ -61,6 +61,11 @@ public function fetchAllPrepared(string $sql, array $params = []): array
 	return $this->prepareAndExecute($sql, $params)->fetchAll();
 }
 
+public function lastInsertId(): string
+{
+	return $this->getPdo()->lastInsertId();
+}
+
 public function fetchOnePrepared(string $sql, array $params = []): ?array
 {
 	$row = $this->prepareAndExecute($sql, $params)->fetch();
