@@ -5,7 +5,8 @@ RUN apt-get update && apt-get install -y \
     && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
     && docker-php-ext-install -j$(nproc) mysqli pdo pdo_mysql gd \
     && a2enmod rewrite headers \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && printf "output_buffering = 4096\ndisplay_errors = Off\nlog_errors = On\n" > /usr/local/etc/php/conf.d/finfriend.ini
 
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/files
 
