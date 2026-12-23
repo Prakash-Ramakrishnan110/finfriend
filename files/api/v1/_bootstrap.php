@@ -33,7 +33,18 @@ function ff_json_input(): array
 
 function ff_require_customer_token(DatabaseClass $db): int
 {
-    $auth = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+    $auth = $_SERVER['HTTP_AUTHORIZATION']
+        ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION']
+        ?? '';
+    if ($auth === '' && function_exists('apache_request_headers')) {
+        $hdrs = apache_request_headers();
+        foreach ($hdrs as $k => $v) {
+            if (strcasecmp((string)$k, 'Authorization') === 0) {
+                $auth = (string)$v;
+                break;
+            }
+        }
+    }
     if (!preg_match('/Bearer\s+([a-f0-9]{64})/i', $auth, $m)) {
         ff_json_out(['ok' => false, 'error' => 'Unauthorized'], 401);
     }
