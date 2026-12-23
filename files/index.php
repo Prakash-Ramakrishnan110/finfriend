@@ -12,6 +12,8 @@ $dateStr = (new DateTime('now', new DateTimeZone('Asia/Kolkata')))->format('d M 
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>FinFriend — Micro-Lending Platform</title>
   <link rel="icon" href="assets/images/brand/finfriend-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#FD1717">
   <link rel="stylesheet" href="assets/css/finfriend-ui.css">
   <style>
     .ff-landing-wrap {
@@ -160,6 +162,9 @@ $dateStr = (new DateTime('now', new DateTimeZone('Asia/Kolkata')))->format('d M 
           </div>
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" id="ffInstallBtn" style="display:none;" class="ff-btn ff-btn-primary ff-btn-sm">
+            Install Desktop App
+          </button>
           <?php if ($apkExists): ?>
             <a href="downloads/finfriend-customer.apk" download="finfriend-customer.apk" class="ff-btn ff-btn-brand ff-btn-sm">
               <?= ff_svg_icon('download') ?> Download APK
@@ -186,6 +191,24 @@ $dateStr = (new DateTime('now', new DateTimeZone('Asia/Kolkata')))->format('d M 
     }
     tick();
     setInterval(tick, 30000);
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(function(){});
+    }
+    var deferredPrompt = null;
+    var installBtn = document.getElementById('ffInstallBtn');
+    window.addEventListener('beforeinstallprompt', function(e){
+      e.preventDefault();
+      deferredPrompt = e;
+      if (installBtn) installBtn.style.display = 'inline-flex';
+    });
+    if (installBtn) {
+      installBtn.addEventListener('click', function(){
+        if (deferredPrompt) {
+          deferredPrompt.prompt();
+          deferredPrompt.userChoice.then(function(){ deferredPrompt = null; installBtn.style.display = 'none'; });
+        }
+      });
+    }
   })();
   </script>
 </body>

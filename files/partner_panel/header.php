@@ -9,8 +9,10 @@
     <meta name="keywords"
         content="admin,admin dashboard,admin panel,admin template,bootstrap,clean,dashboard,flat,jquery,modern,responsive,premium admin templates,responsive admin,ui,ui kit.">
 
-    <!-- FAVICON -->
+    <!-- FAVICON & PWA -->
     <link rel="shortcut icon" type="image/x-icon" href="../assets/images/brand/finfriend-icon.png">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="theme-color" content="#FD1717">
 
     <!-- TITLE -->
     <title>Partner Portal - FinFriend</title>
