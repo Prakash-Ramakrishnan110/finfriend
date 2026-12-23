@@ -1,0 +1,3 @@
+ALTER TABLE customer
+  ADD COLUMN IF NOT EXISTS terms_accepted_at DATETIME NULL,
+  ADD COLUMN IF NOT EXISTS terms_version VARCHAR(20) NULL;

@@ -3,4 +3,9 @@ backups/
 files/uploads/
 files/profile/
 *.sql
+!migrations/*.sql
 *.log
+.playwright-mcp/
+mobile_app/build/
+mobile_app/.dart_tool/
+mobile_app/.flutter-plugins-dependencies

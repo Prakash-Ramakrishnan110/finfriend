@@ -1,0 +1,199 @@
+<?php
+include("admin-session-header.php");
+
+$clientname = '';
+$mobileno = '';
+$emailid = '';
+$address = '';
+$un = '';
+$ut = 'Admin';
+
+$clientnameErr = '';
+$mobilenoErr = '';
+$emailidErr = '';
+$addressErr = '';
+$unErr = '';
+$pwdErr = '';
+$utErr = '';
+
+if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    if (empty($_POST["clientname"])) {
+        $clientnameErr = "Enter the name";
+    } else {
+        $clientname = $validation_class->test_input(trim($_POST["clientname"]));
+        if (!preg_match("/^[a-zA-Z-' ]*$/", $clientname)) {
+            $clientnameErr = "Only letters and spaces allowed";
+        }
+    }
+
+    if (empty($_POST["mobileno"])) {
+        $mobilenoErr = "Enter the mobile number";
+    } else {
+        $mobileno = $validation_class->test_input(trim($_POST["mobileno"]));
+        $dupMob = $db_class->fetchOnePrepared(
+            "SELECT admin_id FROM admin WHERE users_contact_mobileno = ? AND users_active_sts = 'Y' LIMIT 1",
+            [$mobileno]
+        );
+        if ($dupMob) {
+            $mobilenoErr = "Mobile number already exists";
+        }
+    }
+
+    if (empty($_POST["emailid"])) {
+        $emailidErr = "Enter the email address";
+    } else {
+        $emailid = $validation_class->test_input(trim($_POST["emailid"]));
+    }
+
+    if (empty($_POST["address"])) {
+        $addressErr = "Enter the address";
+    } else {
+        $address = $validation_class->test_input(trim($_POST["address"]));
+    }
+
+    if (empty($_POST["un"])) {
+        $unErr = "Enter username";
+    } else {
+        $un = $validation_class->test_input(trim($_POST["un"]));
+        $dupUser = $db_class->fetchOnePrepared(
+            "SELECT admin_id FROM admin WHERE users_login_username = ? LIMIT 1",
+            [$un]
+        );
+        if ($dupUser) {
+            $unErr = "Username already exists";
+        }
+    }
+
+    $pwd = (string)($_POST["pwd"] ?? '');
+    if (trim($pwd) === '') {
+        $pwdErr = "Enter the password";
+    } elseif (strlen($pwd) < 6) {
+        $pwdErr = "Password must be at least 6 characters";
+    }
+
+    if (empty($_POST["ut"])) {
+        $utErr = "Choose user type";
+    } else {
+        $ut = $validation_class->test_input(trim($_POST["ut"]));
+    }
+
+    if ($clientnameErr === '' && $mobilenoErr === '' && $emailidErr === '' && $addressErr === '' && $unErr === '' && $pwdErr === '' && $utErr === '') {
+        $timezone = new DateTimeZone("Asia/Kolkata");
+        $date = new DateTime("now", $timezone);
+        $t = $date->format('H:i:s A');
+        $d = $date->format("Y/m/d");
+        $pwdHash = DatabaseClass::hashPassword($pwd);
+
+        $db_class->prepareAndExecute(
+            "INSERT INTO admin (users_contact_name, users_contact_mobileno, users_email_id, users_address, users_login_username, users_active_sts, users_created_date, users_created_time, users_created_by, users_created_by_id, users_login_password, users_original_password, users_type)
+             VALUES (?, ?, ?, ?, ?, 'Y', ?, ?, ?, ?, ?, '', ?)",
+            [$clientname, $mobileno, $emailid, $address, $un, $d, $t, $utype, $uid, $pwdHash, $ut]
+        );
+
+        header("Location: admin.php?status=" . urlencode("Admin Created - " . $clientname));
+        exit();
+    }
+}
+?>
+<!doctype html>
+<html lang="en" dir="ltr">
+<?php include("header.php"); ?>
+<body class="app sidebar-mini ltr light-mode">
+
+    <div id="global-loader">
+        <img src="../assets/images/loader.svg" class="loader-img" alt="Loader">
+    </div>
+
+    <div class="page">
+        <div class="page-main">
+            <?php include("topbar.php"); ?>
+            <?php include("sidebar.php"); ?>
+
+            <div class="main-content app-content">
+                <div class="side-app">
+                    <div class="main-container container-fluid">
+                        <div class="ff-center-wrap" style="max-width: 780px; margin: 0 auto;">
+                            <div class="ff-page-head">
+                                <div>
+                                    <h1>Create Admin</h1>
+                                    <p>Add a branch administrator account</p>
+                                </div>
+                                <a href="admin.php" class="ff-btn ff-btn-outline ff-btn-sm">
+                                    <i class="fe fe-arrow-left"></i> Back to Admins
+                                </a>
+                            </div>
+
+                            <div class="ff-card">
+                                <div class="ff-card-header">
+                                    <h3 class="ff-card-title">Admin User Details</h3>
+                                </div>
+                                <form method="post" action="add-admin.php">
+                                    <div class="ff-grid-2">
+                                        <div class="form-group mb-3">
+                                            <label class="form-label fw-semibold">Full Name <span class="text-danger">*</span></label>
+                                            <input type="text" class="form-control" name="clientname" value="<?php echo htmlspecialchars($clientname); ?>" placeholder="Enter full name" required>
+                                            <?php if ($clientnameErr !== ''): ?><span class="text-danger small"><?php echo htmlspecialchars($clientnameErr); ?></span><?php endif; ?>
+                                        </div>
+
+                                        <div class="form-group mb-3">
+                                            <label class="form-label fw-semibold">Mobile Number <span class="text-danger">*</span></label>
+                                            <input type="tel" class="form-control" name="mobileno" maxlength="10" value="<?php echo htmlspecialchars($mobileno); ?>" placeholder="10-digit mobile number" required>
+                                            <?php if ($mobilenoErr !== ''): ?><span class="text-danger small"><?php echo htmlspecialchars($mobilenoErr); ?></span><?php endif; ?>
+                                        </div>
+                                    </div>
+
+                                    <div class="ff-grid-2">
+                                        <div class="form-group mb-3">
+                                            <label class="form-label fw-semibold">Email Address <span class="text-danger">*</span></label>
+                                            <input type="email" class="form-control" name="emailid" value="<?php echo htmlspecialchars($emailid); ?>" placeholder="email@example.com" required>
+                                            <?php if ($emailidErr !== ''): ?><span class="text-danger small"><?php echo htmlspecialchars($emailidErr); ?></span><?php endif; ?>
+                                        </div>
+
+                                        <div class="form-group mb-3">
+                                            <label class="form-label fw-semibold">User Type <span class="text-danger">*</span></label>
+                                            <select class="form-control form-select" name="ut" required>
+                                                <option value="Admin" <?php echo $ut === 'Admin' ? 'selected' : ''; ?>>Admin</option>
+                                                <option value="Super Admin" <?php echo $ut === 'Super Admin' ? 'selected' : ''; ?>>Super Admin</option>
+                                            </select>
+                                            <?php if ($utErr !== ''): ?><span class="text-danger small"><?php echo htmlspecialchars($utErr); ?></span><?php endif; ?>
+                                        </div>
+                                    </div>
+
+                                    <div class="form-group mb-3">
+                                        <label class="form-label fw-semibold">Address <span class="text-danger">*</span></label>
+                                        <input type="text" class="form-control" name="address" value="<?php echo htmlspecialchars($address); ?>" placeholder="Enter address" required>
+                                        <?php if ($addressErr !== ''): ?><span class="text-danger small"><?php echo htmlspecialchars($addressErr); ?></span><?php endif; ?>
+                                    </div>
+
+                                    <div class="ff-grid-2">
+                                        <div class="form-group mb-3">
+                                            <label class="form-label fw-semibold">Username <span class="text-danger">*</span></label>
+                                            <input type="text" class="form-control" name="un" value="<?php echo htmlspecialchars($un); ?>" placeholder="Login username" required>
+                                            <?php if ($unErr !== ''): ?><span class="text-danger small"><?php echo htmlspecialchars($unErr); ?></span><?php endif; ?>
+                                        </div>
+
+                                        <div class="form-group mb-3">
+                                            <label class="form-label fw-semibold">Password <span class="text-danger">*</span></label>
+                                            <input type="password" class="form-control" name="pwd" minlength="6" placeholder="At least 6 characters" required>
+                                            <?php if ($pwdErr !== ''): ?><span class="text-danger small"><?php echo htmlspecialchars($pwdErr); ?></span><?php endif; ?>
+                                        </div>
+                                    </div>
+
+                                    <div class="d-flex justify-content-end gap-2 mt-4">
+                                        <a href="admin.php" class="ff-btn ff-btn-outline">Cancel</a>
+                                        <button type="submit" class="ff-btn ff-btn-primary">
+                                            <i class="fe fe-user-plus"></i> Create Admin User
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <?php include("footer.php"); ?>
+</body>
+</html>
