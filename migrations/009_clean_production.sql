@@ -23,6 +23,7 @@ TRUNCATE TABLE support_tickets;
 TRUNCATE TABLE agent;
 
 DELETE FROM admin WHERE admin_id <> 1;
+UPDATE admin SET users_contact_name='FinFriend Admin', users_contact_mobileno='9999999999', users_email_id='', users_address='', users_login_username='admin', users_original_password='', users_active_sts='Y', users_type='Super Admin' WHERE admin_id=1;
 DELETE FROM branch WHERE branch_id <> 1;
 
 SET FOREIGN_KEY_CHECKS = 1;

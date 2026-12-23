@@ -5,6 +5,7 @@ require_once __DIR__ . '/config.php';
 class DatabaseClass{
 
 private $host;
+private $port;
 private $username;
 private $password;
 private $dbname;
@@ -17,11 +18,12 @@ public ?PDO $pdo = null;
 function __construct()
 {
 	$this->host = ff_env('DB_HOST', 'localhost');
+	$this->port = (int)ff_env('DB_PORT', '3306');
 	$this->username = ff_env('DB_USER', '');
 	$this->password = ff_env('DB_PASS', '');
 	$this->dbname = ff_env('DB_NAME', '');
 
-	$this->connection = new mysqli($this->host, $this->username, $this->password, $this->dbname);
+	$this->connection = new mysqli($this->host, $this->username, $this->password, $this->dbname, $this->port);
 	if ($this->connection->connect_error) {
 		error_log("DB connection failed: " . $this->connection->connect_error);
 		die("Database connection unavailable.");
@@ -37,7 +39,7 @@ function __construct()
 public function getPdo(): PDO
 {
 	if ($this->pdo === null) {
-		$dsn = "mysql:host={$this->host};dbname={$this->dbname};charset=utf8mb4";
+		$dsn = "mysql:host={$this->host};port={$this->port};dbname={$this->dbname};charset=utf8mb4";
 		$this->pdo = new PDO($dsn, $this->username, $this->password, [
 			PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
 			PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
