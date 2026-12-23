@@ -1,0 +1,6 @@
+.env
+backups/
+files/uploads/
+files/profile/
+*.sql
+*.log
