@@ -46,6 +46,7 @@ function ff_get_menu_items(string $role): array
             ['label' => 'Fine Requests',    'href' => 'fine-request.php?request_type=Requested','icon' => 'fine',     'match' => ['fine-request.php', 'fine-request2.php']],
             ['label' => 'Funds & Deposits', 'href' => 'deposit.php',                           'icon' => 'funds',     'match' => ['deposit.php', 'add-deposit.php']],
             ['label' => 'Agents',           'href' => 'agent.php',                             'icon' => 'users',     'match' => ['agent.php', 'add-agent.php']],
+            ['label' => 'Partners',         'href' => 'partner.php',                           'icon' => 'funds',     'match' => ['partner.php', 'add-partner.php']],
             ['label' => 'Admins',           'href' => 'admin.php',                             'icon' => 'branch',    'match' => ['admin.php', 'add-admin.php']],
             ['label' => 'Reports',          'href' => 'cash-in-out.php',                       'icon' => 'report',    'match' => ['cash-in-out.php', 'interest-report.php', 'outstanding-amount.php', 'outstanding-amount0.php']],
             ['label' => 'Messages',         'href' => 'messages.php',                          'icon' => 'msg',       'match' => ['messages.php']],
