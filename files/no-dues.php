@@ -92,7 +92,7 @@ if ($loan) {
       </div>
     <?php else: ?>
       <div style="text-align:center; border-bottom:2px solid #E5E7EB; padding-bottom:18px; margin-bottom:20px;">
-        <img src="assets/images/brand/finfriend-icon.png" alt="Devasena" style="width:48px; height:48px; margin-bottom:8px;">
+        <img src="assets/images/brand/finfriend-logo.png" alt="Devasena" style="width:68px; height:68px; object-fit:contain; margin-bottom:8px;">
         <h1 style="margin:0; font-size:24px; font-weight:800; color:#111111;">NO DUES CERTIFICATE</h1>
         <div style="font-size:13px; color:#6B7280; margin-top:4px;">Devasena Micro-Lending Platform &middot; finfriend.fusionengine.in</div>
       </div>

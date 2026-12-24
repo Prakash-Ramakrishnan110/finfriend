@@ -81,7 +81,7 @@ if ($rawId > 0) {
     ?>
       <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #111111; padding-bottom:14px; margin-bottom:18px;">
         <div style="display:flex; align-items:center; gap:10px;">
-          <img src="assets/images/brand/finfriend-icon.png" alt="Devasena" style="width:40px; height:40px;">
+          <img src="assets/images/brand/finfriend-logo.png" alt="Devasena" style="width:52px; height:52px; object-fit:contain;">
           <div>
             <div style="font-size:20px; font-weight:800; color:#111111;">Devasena</div>
             <div style="font-size:12px; color:#6B7280;">finfriend.fusionengine.in &middot; Official Payment Receipt</div>

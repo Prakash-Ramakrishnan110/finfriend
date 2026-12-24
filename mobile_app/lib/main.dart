@@ -106,13 +106,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Center(
-                    child: Column(
-                      children: [
-                        Image.asset('assets/finfriend-icon.png', height: 52, width: 52, fit: BoxFit.contain),
-                        const SizedBox(height: 6),
-                        const Text('Devasena', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: FinFriendColors.black)),
-                      ],
-                    ),
+                    child: Image.asset('assets/finfriend-logo.png', height: 76, fit: BoxFit.contain),
                   ),
                   const SizedBox(height: 6),
                   const Center(
@@ -290,15 +284,7 @@ class _TermsScreenState extends State<TermsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Center(
-                  child: Column(
-                    children: [
-                      Image.asset('assets/finfriend-icon.png', height: 42, width: 42, fit: BoxFit.contain),
-                      const SizedBox(height: 4),
-                      const Text('Devasena', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: FinFriendColors.black)),
-                    ],
-                  ),
-                ),
+                Center(child: Image.asset('assets/finfriend-logo.png', height: 64, fit: BoxFit.contain)),
                 const SizedBox(height: 14),
                 const Text(
                   'Before you begin your KYC and loan application, please review and accept the following:',
