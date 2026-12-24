@@ -121,7 +121,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                             agent_id, otp, work, nominee, cibil_score, alternative_mn,
                             nominee_aadhar_image, current_address, current_pincode, prime, branch_id, google_map_link
                         ) VALUES (
-                            1, 'FinFriend', ?, ?, ?, ?, ?, ?, ?,
+                            1, 'Devasena', ?, ?, ?, ?, ?, ?, ?,
                             ?, ?, ?, ?, ?, ?, ?,
                             'Pending', ?, ?, 'Pending',
                             ?, ?, 'Pending',

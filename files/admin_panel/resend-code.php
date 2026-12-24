@@ -11,4 +11,4 @@ if (strlen($mobileno) !== 10) {
 $otp = (string)random_int(10000, 99999);
 $_SESSION['agent_customer_otp'] = password_hash($otp, PASSWORD_DEFAULT);
 $_SESSION['agent_customer_otp_exp'] = time() + 600;
-sendsms("Your mobile verification code is $otp - FinFriend", $mobileno, "");
+sendsms("Your mobile verification code is $otp - Devasena", $mobileno, "");

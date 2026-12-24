@@ -22,7 +22,7 @@ class FinFriendApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'FinFriend',
+      title: 'Devasena',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
@@ -106,7 +106,13 @@ class _LoginScreenState extends State<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Center(
-                    child: Image.asset('assets/finfriend-logo.png', height: 54, fit: BoxFit.contain),
+                    child: Column(
+                      children: [
+                        Image.asset('assets/finfriend-icon.png', height: 52, width: 52, fit: BoxFit.contain),
+                        const SizedBox(height: 6),
+                        const Text('Devasena', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: FinFriendColors.black)),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 6),
                   const Center(
@@ -284,7 +290,15 @@ class _TermsScreenState extends State<TermsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Center(child: Image.asset('assets/finfriend-logo.png', height: 42, fit: BoxFit.contain)),
+                Center(
+                  child: Column(
+                    children: [
+                      Image.asset('assets/finfriend-icon.png', height: 42, width: 42, fit: BoxFit.contain),
+                      const SizedBox(height: 4),
+                      const Text('Devasena', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: FinFriendColors.black)),
+                    ],
+                  ),
+                ),
                 const SizedBox(height: 14),
                 const Text(
                   'Before you begin your KYC and loan application, please review and accept the following:',
@@ -301,7 +315,7 @@ class _TermsScreenState extends State<TermsScreen> {
                   child: const Text(
                     '1. Loan Transparency: All principal, interest, repayment schedule, and late fee terms are shown before you submit a loan request.\n'
                     '2. Privacy & Security: Your Aadhaar, PAN, and bank details are used strictly for KYC verification and loan servicing.\n'
-                    '3. Fair Collection: FinFriend never contacts your friends or family for recovery and sends reminders only during reasonable hours.',
+                    '3. Fair Collection: Devasena never contacts your friends or family for recovery and sends reminders only during reasonable hours.',
                     style: TextStyle(fontSize: 13, height: 1.5, color: FinFriendColors.black),
                   ),
                 ),
@@ -310,7 +324,7 @@ class _TermsScreenState extends State<TermsScreen> {
                   value: _acceptTerms,
                   onChanged: (v) => setState(() => _acceptTerms = v ?? false),
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('I accept the FinFriend Terms & Conditions and Privacy Policy *', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                  title: const Text('I accept the Devasena Terms & Conditions and Privacy Policy *', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                 ),
                 CheckboxListTile(
                   value: _acceptKyc,
@@ -406,7 +420,7 @@ class _MainShellState extends State<MainShell> {
           children: [
             Image.asset('assets/finfriend-icon.png', height: 28, width: 28),
             const SizedBox(width: 8),
-            Text(isTa ? 'FinFriend (தமிழ்)' : 'FinFriend', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+            Text(isTa ? 'Devasena (தமிழ்)' : 'Devasena', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
           ],
         ),
         actions: [
@@ -473,7 +487,7 @@ class _MainShellState extends State<MainShell> {
   Widget _statusCard(String status, Map<String, dynamic> offer, Map<String, dynamic>? active, bool isTa) {
     String badge = status.toUpperCase().replaceAll('_', ' ');
     Color accent = FinFriendColors.brandRed;
-    String title = 'Welcome to FinFriend';
+    String title = 'Welcome to Devasena';
     String subtitle = '';
     Widget? action;
 

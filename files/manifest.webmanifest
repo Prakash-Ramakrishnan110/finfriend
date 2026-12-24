@@ -1,7 +1,7 @@
 {
-  "name": "FinFriend Micro-Lending",
-  "short_name": "FinFriend",
-  "description": "FinFriend Admin, Partner & Agent Dashboard",
+  "name": "Devasena Micro-Lending",
+  "short_name": "Devasena",
+  "description": "Devasena Admin, Partner & Agent Dashboard",
   "start_url": "/index.php",
   "scope": "/",
   "display": "standalone",

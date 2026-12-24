@@ -15,7 +15,7 @@
     <meta name="theme-color" content="#FD1717">
 
     <!-- TITLE -->
-    <title>Partner Portal - FinFriend</title>
+    <title>Partner Portal - Devasena</title>
 
     <!-- BOOTSTRAP CSS -->
     <link id="style" href="../assets/plugins/bootstrap/css/bootstrap.min.css" rel="stylesheet">

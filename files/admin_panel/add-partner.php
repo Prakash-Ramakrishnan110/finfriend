@@ -1,7 +1,7 @@
 <?php
 include("admin-session-header.php");
 
-$company_name = 'FinFriend';
+$company_name = 'Devasena';
 $contact_name = '';
 $mobileno = '';
 $username = '';
@@ -13,7 +13,7 @@ $usernameErr = '';
 $pwdErr = '';
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
-    $company_name = $validation_class->test_input(trim((string)($_POST["company_name"] ?? 'FinFriend')));
+    $company_name = $validation_class->test_input(trim((string)($_POST["company_name"] ?? 'Devasena')));
     $contact_name = $validation_class->test_input(trim((string)($_POST["contact_name"] ?? '')));
     $mobileno = $validation_class->test_input(trim((string)($_POST["mobileno"] ?? '')));
     $username = $validation_class->test_input(trim((string)($_POST["username"] ?? '')));

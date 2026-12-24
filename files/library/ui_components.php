@@ -100,9 +100,9 @@ function ff_render_sidebar(string $role): void
     <aside class="ff-sidebar ff-sidebar-fixed" id="ffSidebar">
         <div class="ff-brand-box" style="justify-content:space-between;">
             <div style="display:flex; align-items:center; gap:10px; min-width:0;">
-                <img src="../assets/images/brand/finfriend-icon.png" alt="FinFriend" class="ff-icon-img">
+                <img src="../assets/images/brand/finfriend-icon.png" alt="Devasena" class="ff-icon-img">
                 <div class="ff-brand-text">
-                    <div class="ff-brand-wordmark">FinFriend</div>
+                    <div class="ff-brand-wordmark">Devasena</div>
                     <div class="ff-brand-sub"><?= htmlspecialchars($subtitle) ?></div>
                 </div>
             </div>
@@ -232,7 +232,7 @@ function ff_render_auth_page(string $role, array $opts = []): void
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title><?= htmlspecialchars($title) ?> — FinFriend</title>
+  <title><?= htmlspecialchars($title) ?> — Devasena</title>
   <link rel="shortcut icon" type="image/x-icon" href="../assets/images/brand/finfriend-icon.png">
   <link rel="stylesheet" href="../assets/css/finfriend-ui.css">
   <style>
@@ -255,9 +255,9 @@ function ff_render_auth_page(string $role, array $opts = []): void
 <body class="ff-auth-page">
   <header class="ff-auth-top">
     <div style="display:flex; align-items:center; gap:10px;">
-      <img src="../assets/images/brand/finfriend-icon.png" alt="FinFriend" style="width:32px; height:32px; object-fit:contain;">
+      <img src="../assets/images/brand/finfriend-icon.png" alt="Devasena" style="width:32px; height:32px; object-fit:contain;">
       <div>
-        <div class="ff-brand-wordmark" style="font-size:18px;">FinFriend</div>
+        <div class="ff-brand-wordmark" style="font-size:18px;">Devasena</div>
         <div class="ff-brand-sub">Micro-Lending Platform</div>
       </div>
     </div>

@@ -15,7 +15,7 @@
     <meta name="theme-color" content="#FD1717">
 
     <!-- TITLE -->
-    <title>Admin Portal - FinFriend</title>
+    <title>Admin Portal - Devasena</title>
 
     <!-- BOOTSTRAP CSS -->
     <link id="style" href="../assets/plugins/bootstrap/css/bootstrap.min.css" rel="stylesheet">

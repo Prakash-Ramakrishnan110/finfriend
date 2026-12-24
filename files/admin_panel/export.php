@@ -13,7 +13,7 @@ function ff_csv_safe($val): string
 }
 
 header('Content-Type: text/csv; charset=utf-8');
-header('Content-Disposition: attachment; filename="finfriend_' . preg_replace('/[^a-z0-9_]/', '', $type) . '_' . date('Ymd') . '.csv"');
+header('Content-Disposition: attachment; filename="devasena_' . preg_replace('/[^a-z0-9_]/', '', $type) . '_' . date('Ymd') . '.csv"');
 
 $out = fopen('php://output', 'w');
 

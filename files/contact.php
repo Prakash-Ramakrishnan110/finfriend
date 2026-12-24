@@ -29,7 +29,7 @@ if (!empty($_POST)) {
         $errorMessage = "<p style='color: red;'>{$allErrors}</p>";
     } else {
         $toEmail = 'daniel@abcinfomedia.in';
-        $emailSubject = 'Contact us form from FinFriend  ';
+        $emailSubject = 'Contact us form from Devasena  ';
         $headers = ['From' => $email, 'Reply-To' => $email, 'Content-type' => 'text/html; charset=iso-8859-1'];
 
         $bodyParagraphs = ["Name: {$name}", "Email: {$email}", "Message:", $message];

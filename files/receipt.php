@@ -39,7 +39,7 @@ if ($rawId > 0) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Payment Receipt — FinFriend</title>
+  <title>Payment Receipt — Devasena</title>
   <link rel="icon" href="assets/images/brand/finfriend-icon.png">
   <link rel="stylesheet" href="assets/css/finfriend-ui.css">
   <style>
@@ -81,9 +81,9 @@ if ($rawId > 0) {
     ?>
       <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #111111; padding-bottom:14px; margin-bottom:18px;">
         <div style="display:flex; align-items:center; gap:10px;">
-          <img src="assets/images/brand/finfriend-icon.png" alt="FinFriend" style="width:40px; height:40px;">
+          <img src="assets/images/brand/finfriend-icon.png" alt="Devasena" style="width:40px; height:40px;">
           <div>
-            <div style="font-size:20px; font-weight:800; color:#111111;">FinFriend</div>
+            <div style="font-size:20px; font-weight:800; color:#111111;">Devasena</div>
             <div style="font-size:12px; color:#6B7280;">finfriend.fusionengine.in &middot; Official Payment Receipt</div>
           </div>
         </div>
@@ -107,7 +107,7 @@ if ($rawId > 0) {
       </div>
 
       <div style="margin-top:20px; font-size:12px; color:#6B7280; text-align:center;">
-        This is a computer-generated receipt issued by FinFriend (Fusion Engine Technology). No physical signature is required.
+        This is a computer-generated receipt issued by Devasena (Fusion Engine Technology). No physical signature is required.
       </div>
     <?php endif; ?>
   </div>

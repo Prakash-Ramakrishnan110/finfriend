@@ -10,7 +10,7 @@ $dateStr = (new DateTime('now', new DateTimeZone('Asia/Kolkata')))->format('d M 
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>FinFriend — Micro-Lending Platform</title>
+  <title>Devasena — Micro-Lending Platform</title>
   <link rel="icon" href="assets/images/brand/finfriend-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#FD1717">
@@ -103,9 +103,9 @@ $dateStr = (new DateTime('now', new DateTimeZone('Asia/Kolkata')))->format('d M 
 <body class="ff-landing-wrap">
   <header style="background:var(--ff-white); border-bottom:1px solid var(--ff-border); padding:10px 20px; display:flex; align-items:center; justify-content:space-between;">
     <div style="display:flex; align-items:center; gap:10px;">
-      <img src="assets/images/brand/finfriend-icon.png" alt="FinFriend" style="width:32px; height:32px; object-fit:contain;">
+      <img src="assets/images/brand/finfriend-icon.png" alt="Devasena" style="width:32px; height:32px; object-fit:contain;">
       <div>
-        <div style="font-weight:800; font-size:17px; color:var(--ff-black); line-height:1.1;">FinFriend</div>
+        <div style="font-weight:800; font-size:17px; color:var(--ff-black); line-height:1.1;">Devasena</div>
         <div style="font-size:10px; font-weight:700; color:var(--ff-muted); text-transform:uppercase; letter-spacing:0.08em;">Micro-Lending Platform</div>
       </div>
     </div>
@@ -118,9 +118,9 @@ $dateStr = (new DateTime('now', new DateTimeZone('Asia/Kolkata')))->format('d M 
   <main class="ff-landing-main">
     <div class="ff-landing-card">
       <div style="display:flex; align-items:center; gap:12px;">
-        <img src="assets/images/brand/finfriend-icon.png" alt="FinFriend" style="width:44px; height:44px; object-fit:contain;">
+        <img src="assets/images/brand/finfriend-icon.png" alt="Devasena" style="width:44px; height:44px; object-fit:contain;">
         <div>
-          <h1 style="margin:0; font-size:22px; font-weight:800; color:var(--ff-black);">Welcome to FinFriend</h1>
+          <h1 style="margin:0; font-size:22px; font-weight:800; color:var(--ff-black);">Welcome to Devasena</h1>
           <p style="margin:2px 0 0; font-size:13px; color:var(--ff-muted);">Select your portal or download the Customer App</p>
         </div>
       </div>
@@ -166,7 +166,7 @@ $dateStr = (new DateTime('now', new DateTimeZone('Asia/Kolkata')))->format('d M 
             Install Desktop App
           </button>
           <?php if ($apkExists): ?>
-            <a href="downloads/finfriend-customer.apk" download="finfriend-customer.apk" class="ff-btn ff-btn-brand ff-btn-sm">
+            <a href="downloads/finfriend-customer.apk" download="devasena-customer.apk" class="ff-btn ff-btn-brand ff-btn-sm">
               <?= ff_svg_icon('download') ?> Download APK
             </a>
           <?php endif; ?>

@@ -93,7 +93,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 users_original_password, users_last_login_date, users_last_login_time,
                 users_email_id, users_address, users_type, branch_id
              ) VALUES (
-                1, 'FinFriend', ?, ?,
+                1, 'Devasena', ?, ?,
                 ?, ?, '', 'Y',
                 ?, ?, ?, ?,
                 ?, ?, ?, ?,
@@ -136,7 +136,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                             <div class="ff-page-head">
                                 <div>
                                     <h1>Create Admin</h1>
-                                    <p>Add a new administrator account for the FinFriend Admin Portal</p>
+                                    <p>Add a new administrator account for the Devasena Admin Portal</p>
                                 </div>
                                 <a href="admin.php" class="ff-btn ff-btn-outline ff-btn-sm">
                                     <i class="fe fe-arrow-left"></i> Back to Admins

@@ -9,7 +9,7 @@ $apkSizeMb = $apkExists ? number_format(filesize($apkAbs) / (1024 * 1024), 1) . 
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>FinFriend Customer App — Download APK</title>
+  <title>Devasena Customer App — Download APK</title>
   <link rel="icon" href="../assets/images/brand/finfriend-icon.png">
   <link rel="stylesheet" href="../assets/css/finfriend-ui.css">
   <style>
@@ -35,8 +35,8 @@ $apkSizeMb = $apkExists ? number_format(filesize($apkAbs) / (1024 * 1024), 1) . 
 <body>
   <div class="ff-apk-bg">
     <div class="ff-apk-card">
-      <img src="../assets/images/brand/finfriend-icon.png" alt="FinFriend" style="width:56px; height:56px; object-fit:contain; margin:0 auto 10px; display:block;">
-      <h1 style="margin:0; font-size:24px; font-weight:800; color:#111111;">FinFriend Customer App</h1>
+      <img src="../assets/images/brand/finfriend-icon.png" alt="Devasena" style="width:56px; height:56px; object-fit:contain; margin:0 auto 10px; display:block;">
+      <h1 style="margin:0; font-size:24px; font-weight:800; color:#111111;">Devasena Customer App</h1>
       <p style="margin:6px 0 18px; font-size:14px; color:#6B7280;">
         Track your KYC status, loan offers, daily installments, and receipts directly on your Android phone.
       </p>
@@ -54,7 +54,7 @@ $apkSizeMb = $apkExists ? number_format(filesize($apkAbs) / (1024 * 1024), 1) . 
       </div>
 
       <?php if ($apkExists): ?>
-        <a href="<?php echo htmlspecialchars($apkRel); ?>" download class="ff-btn ff-btn-brand ff-btn-block" style="margin-bottom:12px;">
+        <a href="<?php echo htmlspecialchars($apkRel); ?>" download="devasena-customer.apk" class="ff-btn ff-btn-brand ff-btn-block" style="margin-bottom:12px;">
           Download Customer APK
         </a>
       <?php else: ?>

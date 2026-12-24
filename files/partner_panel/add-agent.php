@@ -85,7 +85,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 edited_date, edited_time, edited_by, edited_by_id,
                 original_password, last_login_date, last_login_time, branch_id
              ) VALUES (
-                1, 'FinFriend', ?, ?, ?, ?, ?, '',
+                1, 'Devasena', ?, ?, ?, ?, ?, '',
                 ?, ?, '', '', '', '', '',
                 '', 'Pending', '', '', 'Pending',
                 '', '', 'Pending',

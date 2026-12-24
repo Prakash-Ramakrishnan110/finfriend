@@ -87,7 +87,7 @@ $depStats = $db_class->fetchOnePrepared(
                                         </div>
                                         <div class="form-group mb-3">
                                             <label class="form-label fw-semibold">Company Name</label>
-                                            <input type="text" name="company_name" class="form-control" value="<?php echo htmlspecialchars((string)($partner['company_name'] ?? 'FinFriend')); ?>">
+                                            <input type="text" name="company_name" class="form-control" value="<?php echo htmlspecialchars((string)($partner['company_name'] ?? 'Devasena')); ?>">
                                         </div>
                                         <div class="form-group mb-3">
                                             <label class="form-label fw-semibold">Contact Name *</label>

@@ -54,7 +54,7 @@ if ($loan) {
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>No-Dues Certificate — FinFriend</title>
+  <title>No-Dues Certificate — Devasena</title>
   <link rel="icon" href="assets/images/brand/finfriend-icon.png">
   <link rel="stylesheet" href="assets/css/finfriend-ui.css">
   <style>
@@ -92,9 +92,9 @@ if ($loan) {
       </div>
     <?php else: ?>
       <div style="text-align:center; border-bottom:2px solid #E5E7EB; padding-bottom:18px; margin-bottom:20px;">
-        <img src="assets/images/brand/finfriend-icon.png" alt="FinFriend" style="width:48px; height:48px; margin-bottom:8px;">
+        <img src="assets/images/brand/finfriend-icon.png" alt="Devasena" style="width:48px; height:48px; margin-bottom:8px;">
         <h1 style="margin:0; font-size:24px; font-weight:800; color:#111111;">NO DUES CERTIFICATE</h1>
-        <div style="font-size:13px; color:#6B7280; margin-top:4px;">FinFriend Micro-Lending Platform &middot; finfriend.fusionengine.in</div>
+        <div style="font-size:13px; color:#6B7280; margin-top:4px;">Devasena Micro-Lending Platform &middot; finfriend.fusionengine.in</div>
       </div>
 
       <p style="font-size:15px; line-height:1.7; color:#111111;">
@@ -113,7 +113,7 @@ if ($loan) {
       </div>
 
       <p style="font-size:13px; color:#6B7280; margin-top:20px;">
-        As of the date above, FinFriend holds no further claim against this loan account. This is a system-generated certificate.
+        As of the date above, Devasena holds no further claim against this loan account. This is a system-generated certificate.
       </p>
     <?php endif; ?>
   </div>
