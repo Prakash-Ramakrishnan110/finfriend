@@ -177,7 +177,7 @@ $dateStr = (new DateTime('now', new DateTimeZone('Asia/Kolkata')))->format('d M 
   </main>
 
   <footer style="text-align:center; padding:14px; font-size:12px; color:#E5E7EB;">
-    &copy; <?= date('Y') ?> finfriend.fusionengine.in &middot; Fusion Engine Technology. All rights reserved.
+    &copy; <?= date('Y') ?> devasena.fusionengine.in &middot; Fusion Engine Technology. All rights reserved.
   </footer>
 
   <script>

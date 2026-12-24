@@ -66,7 +66,7 @@ $apkSizeMb = $apkExists ? number_format(filesize($apkAbs) / (1024 * 1024), 1) . 
       </div>
 
       <div style="margin-top:18px; padding-top:14px; border-top:1px solid #E5E7EB; font-size:12px; color:#9CA3AF;">
-        Copyright © <?php echo date('Y'); ?> <a href="https://finfriend.fusionengine.in" style="color:#6B7280;">finfriend.fusionengine.in</a> · <a href="https://www.fusionengine.in" style="color:#6B7280;">Fusion Engine Technology</a>
+        Copyright © <?php echo date('Y'); ?> <a href="https://devasena.fusionengine.in" style="color:#6B7280;">devasena.fusionengine.in</a> · <a href="https://www.fusionengine.in" style="color:#6B7280;">Fusion Engine Technology</a>
       </div>
     </div>
   </div>

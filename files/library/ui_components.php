@@ -322,7 +322,7 @@ function ff_render_auth_page(string $role, array $opts = []): void
   </main>
 
   <footer style="text-align:center; padding:14px; font-size:12px; color:var(--ff-muted);">
-    &copy; <?= date('Y') ?> finfriend.fusionengine.in · Fusion Engine Technology. All rights reserved.
+    &copy; <?= date('Y') ?> devasena.fusionengine.in · Fusion Engine Technology. All rights reserved.
   </footer>
   <script>
   (function(){

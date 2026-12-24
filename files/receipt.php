@@ -84,7 +84,7 @@ if ($rawId > 0) {
           <img src="assets/images/brand/finfriend-logo.png" alt="Devasena" style="width:52px; height:52px; object-fit:contain;">
           <div>
             <div style="font-size:20px; font-weight:800; color:#111111;">Devasena</div>
-            <div style="font-size:12px; color:#6B7280;">finfriend.fusionengine.in &middot; Official Payment Receipt</div>
+            <div style="font-size:12px; color:#6B7280;">devasena.fusionengine.in &middot; Official Payment Receipt</div>
           </div>
         </div>
         <div style="text-align:right;">

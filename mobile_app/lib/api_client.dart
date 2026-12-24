@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 class ApiClient {
-  static String baseUrl = 'https://finfriend.fusionengine.in/api/v1';
+  static String baseUrl = 'https://devasena.fusionengine.in/api/v1';
   static String? token;
 
   static Future<Map<String, dynamic>> get(String path) async {

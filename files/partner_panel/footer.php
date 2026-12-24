@@ -3,7 +3,7 @@
             <div class="container">
                 <div class="row align-items-center flex-row-reverse">
                     <div class="col-md-12 col-sm-12 text-center">
-                        Copyright © <span id="year"></span> <a href="https://finfriend.fusionengine.in" target="_blank" rel="noopener">finfriend.fusionengine.in</a>. Designed with <span
+                        Copyright © <span id="year"></span> <a href="https://devasena.fusionengine.in" target="_blank" rel="noopener">devasena.fusionengine.in</a>. Designed with <span
                             class="fa fa-heart text-danger"></span> by <a href="https://www.fusionengine.in" target="_blank" rel="noopener">Fusion Engine Technology</a> All rights reserved.
                     </div>
                 </div>
