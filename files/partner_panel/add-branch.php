@@ -85,13 +85,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if ($clientnameErr === '' && $mobilenoErr === '' && $addressErr === '' && $latErr === '' && $logErr === '' && $fileErr === '') {
         $timezone = new DateTimeZone("Asia/Kolkata");
         $date = new DateTime("now", $timezone);
-        $t = $date->format('H:i:s A');
-        $d = $date->format("Y/m/d");
+        $t = $date->format('H:i:s');
+        $d = $date->format("Y-m-d");
 
         $db_class->prepareAndExecute(
-            "INSERT INTO branch (name, mobileno, address, lat, log, photo, active_sts, created_date, created_time, created_by, created_by_id)
-             VALUES (?, ?, ?, ?, ?, ?, 'Y', ?, ?, ?, ?)",
-            [$clientname, $mobileno, $address, $lat, $log, $photoPath, $d, $t, $utype, $uid]
+            "INSERT INTO branch (name, mobileno, address, lat, log, photo, active_sts, created_date, created_time, created_by, created_by_id, edited_date, edited_time, edited_by, edited_by_id)
+             VALUES (?, ?, ?, ?, ?, ?, 'Y', ?, ?, ?, ?, ?, ?, ?, ?)",
+            [$clientname, $mobileno, $address, $lat, $log, $photoPath, $d, $t, $utype, $uid, $d, $t, $utype, $uid]
         );
 
         header("Location: branch.php?status=" . urlencode("Branch Created - " . $clientname));

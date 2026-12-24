@@ -80,14 +80,34 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if ($clientnameErr === '' && $mobilenoErr === '' && $emailidErr === '' && $addressErr === '' && $unErr === '' && $pwdErr === '' && $utErr === '') {
         $timezone = new DateTimeZone("Asia/Kolkata");
         $date = new DateTime("now", $timezone);
-        $t = $date->format('H:i:s A');
-        $d = $date->format("Y/m/d");
+        $t = $date->format('H:i:s');
+        $d = $date->format("Y-m-d");
         $pwdHash = DatabaseClass::hashPassword($pwd);
 
         $db_class->prepareAndExecute(
-            "INSERT INTO admin (users_contact_name, users_contact_mobileno, users_email_id, users_address, users_login_username, users_active_sts, users_created_date, users_created_time, users_created_by, users_created_by_id, users_login_password, users_original_password, users_type)
-             VALUES (?, ?, ?, ?, ?, 'Y', ?, ?, ?, ?, ?, '', ?)",
-            [$clientname, $mobileno, $emailid, $address, $un, $d, $t, $utype, $uid, $pwdHash, $ut]
+            "INSERT INTO admin (
+                users_company_id, users_company_name, users_contact_name, users_contact_mobileno,
+                users_login_username, users_login_password, users_profile_photo, users_active_sts,
+                users_created_date, users_created_time, users_created_by, users_created_by_id,
+                users_edited_date, users_edited_time, users_edited_by, users_edited_by_id,
+                users_original_password, users_last_login_date, users_last_login_time,
+                users_email_id, users_address, users_type, branch_id
+             ) VALUES (
+                1, 'FinFriend', ?, ?,
+                ?, ?, '', 'Y',
+                ?, ?, ?, ?,
+                ?, ?, ?, ?,
+                '', ?, ?,
+                ?, ?, ?, 1
+             )",
+            [
+                $clientname, $mobileno,
+                $un, $pwdHash,
+                $d, $t, $utype, $uid,
+                $d, $t, $utype, $uid,
+                $d, $t,
+                $emailid, $address, $ut
+            ]
         );
 
         header("Location: admin.php?status=" . urlencode("Admin Created - " . $clientname));

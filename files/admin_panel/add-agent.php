@@ -42,11 +42,35 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         } else {
             $timezone = new DateTimeZone("Asia/Kolkata");
             $now = new DateTime('now', $timezone);
+            $d = $now->format('Y-m-d');
+            $t = $now->format('H:i:s');
             $pwdHash = DatabaseClass::hashPassword($pwd);
             $db_class->prepareAndExecute(
-                "INSERT INTO agent (company_id, company_name, name, mobileno, email_id, address, dob, username, password, original_password, bank_name, bank_ac_no, bank_ifsc_code, upi_id, pan_card_no, aadhar_card_no, active_sts, created_date, created_time, created_by, created_by_id, branch_id)
-                 VALUES (1, 'FinFriend', ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, 'Y', ?, ?, ?, ?, ?)",
-                [$name, $mn, $email, $address, $dob, $un, $pwdHash, $bank_name, $bank_acno, $bank_ifsc, $upi, $pan, $aadhar, $now->format('Y/m/d'), $now->format('H:i:s'), $utype, $uid, $admin_branch_id]
+                "INSERT INTO agent (
+                    company_id, company_name, name, mobileno, whatsapp_no, email_id, address, dob,
+                    username, password, profile_photo, bank_name, bank_ac_no, bank_ifsc_code, upi_id,
+                    bank_proof, bank_verification_status, pan_card_no, pan_proof, pan_verification_status,
+                    aadhar_card_no, aadhar_card_proof, aadhar_card_verification_status,
+                    active_sts, created_date, created_time, created_by, created_by_id,
+                    edited_date, edited_time, edited_by, edited_by_id,
+                    original_password, last_login_date, last_login_time, branch_id
+                 ) VALUES (
+                    1, 'FinFriend', ?, ?, ?, ?, ?, ?,
+                    ?, ?, '', ?, ?, ?, ?,
+                    '', 'Pending', ?, '', 'Pending',
+                    ?, '', 'Pending',
+                    'Y', ?, ?, ?, ?,
+                    ?, ?, ?, ?,
+                    '', ?, ?, ?
+                 )",
+                [
+                    $name, $mn, $mn, $email, $address, $dob,
+                    $un, $pwdHash, $bank_name, $bank_acno, $bank_ifsc, $upi,
+                    $pan, $aadhar,
+                    $d, $t, $utype, $uid,
+                    $d, $t, $utype, $uid,
+                    $d, $t, (int)$admin_branch_id
+                ]
             );
             header("Location: agent.php?r=1");
             exit();
