@@ -25,6 +25,20 @@ $sql .= " ORDER BY lc.loan_collection_id DESC LIMIT 200";
 
 $collections = $db_class->fetchAllPrepared($sql, $params);
 $totalSum = array_sum(array_map(fn($r) => (float)$r['total_amount'], $collections));
+
+if (($_GET['export'] ?? '') === 'csv') {
+    require_once("../library/csv_helper.php");
+    $csvRows = array_map(static fn($r) => [
+        $r['loan_paid_date'],
+        $r['customer_name'] ?? '-',
+        $r['mobileno'] ?? '-',
+        $r['agent_name'] ?? 'Admin',
+        strtoupper((string)$r['loan_payment_type']),
+        number_format((float)$r['total_amount'], 2, '.', ''),
+        $r['collection_status'],
+    ], $collections);
+    ff_send_csv("collections-{$fd}-to-{$td}.csv", ['Date', 'Customer', 'Mobile', 'Agent', 'Mode', 'Amount', 'Status'], $csvRows);
+}
 ?>
 <!doctype html>
 <html lang="en" dir="ltr">
@@ -66,6 +80,7 @@ $totalSum = array_sum(array_map(fn($r) => (float)$r['total_amount'], $collection
             </div>
             <button type="submit" class="ff-btn ff-btn-primary">Filter</button>
             <a href="agent-past-collection.php" class="ff-btn ff-btn-outline">Reset</a>
+            <a href="agent-past-collection.php?fd=<?= urlencode($fd) ?>&amp;td=<?= urlencode($td) ?>&amp;agent=<?= urlencode($agentFilter) ?>&amp;export=csv" class="ff-btn ff-btn-outline">Export CSV</a>
           </form>
         </section>
 
@@ -76,7 +91,7 @@ $totalSum = array_sum(array_map(fn($r) => (float)$r['total_amount'], $collection
             <div class="ff-table-wrap">
               <table class="ff-table">
                 <thead>
-                  <tr><th>Date</th><th>Customer</th><th>Mobile</th><th>Agent</th><th>Mode</th><th>Amount</th><th>Status</th></tr>
+                  <tr><th>Date</th><th>Customer</th><th>Mobile</th><th>Agent</th><th>Mode</th><th>Amount</th><th>Status</th><th>Receipt</th></tr>
                 </thead>
                 <tbody>
                   <?php foreach ($collections as $row): ?>
@@ -88,6 +103,7 @@ $totalSum = array_sum(array_map(fn($r) => (float)$r['total_amount'], $collection
                       <td data-label="Mode"><?= htmlspecialchars(strtoupper((string)$row['loan_payment_type'])) ?></td>
                       <td data-label="Amount"><strong>₹<?= number_format((float)$row['total_amount'], 2) ?></strong></td>
                       <td data-label="Status"><span class="ff-badge ff-badge-success"><?= htmlspecialchars(ucfirst((string)$row['collection_status'])) ?></span></td>
+                      <td data-label="Receipt"><a href="../receipt.php?collection_id=<?= (int)$row['loan_collection_id'] ?>" target="_blank" class="ff-btn ff-btn-outline ff-btn-sm">Receipt</a></td>
                     </tr>
                   <?php endforeach; ?>
                 </tbody>

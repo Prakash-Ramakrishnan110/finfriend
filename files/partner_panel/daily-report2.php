@@ -26,6 +26,20 @@ $totalCollected = 0.0;
 foreach ($rows as $r) {
     $totalCollected += (float)$r['total_amount'];
 }
+
+if (($_GET['export'] ?? '') === 'csv') {
+    require_once("../library/csv_helper.php");
+    $csvRows = array_map(static fn($r) => [
+        $r['loan_paid_date'],
+        $r['loan_paid_time'],
+        '#' . $r['loan_id'],
+        $r['customer_name'] ?? 'Customer',
+        $r['mobileno'] ?? '',
+        strtoupper((string)$r['loan_payment_type']),
+        number_format((float)$r['total_amount'], 2, '.', ''),
+    ], $rows);
+    ff_send_csv("partner-collections-{$fd}-to-{$td}.csv", ['Date', 'Time', 'Loan', 'Customer', 'Mobile', 'Method', 'Amount'], $csvRows);
+}
 ?>
 <!doctype html>
 <html lang="en" dir="ltr">
@@ -50,9 +64,12 @@ foreach ($rows as $r) {
                                     <h1>Collection Report Results</h1>
                                     <p>From <?php echo htmlspecialchars($fd); ?> to <?php echo htmlspecialchars($td); ?></p>
                                 </div>
-                                <a href="daily-report.php?agent=<?php echo urlencode($agent); ?>&fd=<?php echo urlencode($fd); ?>&td=<?php echo urlencode($td); ?>" class="ff-btn ff-btn-outline ff-btn-sm">
-                                    <i class="fe fe-filter"></i> Change Filters
-                                </a>
+                                <div class="d-flex gap-2">
+                                    <a href="daily-report2.php?agent=<?php echo urlencode($agent); ?>&amp;fd=<?php echo urlencode($fd); ?>&amp;td=<?php echo urlencode($td); ?>&amp;export=csv" class="ff-btn ff-btn-primary ff-btn-sm">Export CSV</a>
+                                    <a href="daily-report.php?agent=<?php echo urlencode($agent); ?>&fd=<?php echo urlencode($fd); ?>&td=<?php echo urlencode($td); ?>" class="ff-btn ff-btn-outline ff-btn-sm">
+                                        <i class="fe fe-filter"></i> Change Filters
+                                    </a>
+                                </div>
                             </div>
 
                             <div class="ff-grid-2 mb-4">

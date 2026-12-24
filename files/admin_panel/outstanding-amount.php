@@ -50,6 +50,20 @@ foreach ($dues as &$d) {
     $totalFine += $calc['fine_amount'];
 }
 unset($d);
+
+if (($_GET['export'] ?? '') === 'csv') {
+    require_once("../library/csv_helper.php");
+    $csvRows = array_map(static fn($r) => [
+        $r['customer_name'] ?? '-',
+        $r['mobileno'] ?? '-',
+        $r['loan_due_date'],
+        number_format((float)$r['loan_due_amount'], 2, '.', ''),
+        $r['fine_days'],
+        number_format((float)$r['fine_amount'], 2, '.', ''),
+        number_format((float)$r['total_amount'], 2, '.', ''),
+    ], $dues);
+    ff_send_csv('outstanding-' . date('Y-m-d') . '.csv', ['Customer', 'Mobile', 'Due Date', 'Base Amount', 'Overdue Days', 'Fine', 'Total Due'], $csvRows);
+}
 ?>
 <!doctype html>
 <html lang="en" dir="ltr">
@@ -71,6 +85,7 @@ unset($d);
             <?php foreach ($allowedTypes as $key => $label): ?>
               <a href="outstanding-amount.php?request_type=<?= urlencode($key) ?>" class="ff-btn <?= $requestType === $key ? 'ff-btn-brand' : 'ff-btn-outline' ?>" style="min-height:36px; font-size:13px;"><?= htmlspecialchars($label) ?></a>
             <?php endforeach; ?>
+            <a href="outstanding-amount.php?request_type=<?= urlencode($requestType) ?>&amp;export=csv" class="ff-btn ff-btn-primary" style="min-height:36px; font-size:13px;">Export CSV</a>
           </div>
         </div>
 

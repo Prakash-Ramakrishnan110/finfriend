@@ -20,6 +20,20 @@ $rows = $db_class->fetchAllPrepared(
      ORDER BY grand_total DESC",
     [$fd, $td]
 );
+
+if (($_GET['export'] ?? '') === 'csv') {
+    require_once("../library/csv_helper.php");
+    $csvRows = array_map(static fn($r) => [
+        $r['agent_name'],
+        $r['mobileno'],
+        $r['branch_name'] ?? '-',
+        (int)$r['txn_count'],
+        number_format((float)$r['cash_total'], 2, '.', ''),
+        number_format((float)$r['gpay_total'], 2, '.', ''),
+        number_format((float)$r['grand_total'], 2, '.', ''),
+    ], $rows);
+    ff_send_csv("partner-agent-report-{$fd}-to-{$td}.csv", ['Agent', 'Mobile', 'Branch', 'Receipts', 'Cash', 'GPay/UPI', 'Total'], $csvRows);
+}
 ?>
 <!doctype html>
 <html lang="en" dir="ltr">
@@ -44,9 +58,12 @@ $rows = $db_class->fetchAllPrepared(
                                     <h1>Agent-wise Collection Report</h1>
                                     <p>Collections grouped by field agent (<?php echo htmlspecialchars($fd); ?> to <?php echo htmlspecialchars($td); ?>)</p>
                                 </div>
-                                <a href="daily-report.php" class="ff-btn ff-btn-outline ff-btn-sm">
-                                    <i class="fe fe-arrow-left"></i> Daily Report
-                                </a>
+                                <div class="d-flex gap-2">
+                                    <a href="agent-report.php?fd=<?php echo urlencode($fd); ?>&amp;td=<?php echo urlencode($td); ?>&amp;export=csv" class="ff-btn ff-btn-primary ff-btn-sm">Export CSV</a>
+                                    <a href="daily-report.php" class="ff-btn ff-btn-outline ff-btn-sm">
+                                        <i class="fe fe-arrow-left"></i> Daily Report
+                                    </a>
+                                </div>
                             </div>
 
                             <div class="ff-card mb-3">

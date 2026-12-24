@@ -45,6 +45,7 @@ function ff_get_menu_items(string $role): array
             ['label' => 'Customers',        'href' => 'customer.php',                          'icon' => 'users',     'match' => ['customer.php', 'add-customer.php', 'view-customer.php', 'edit-customer.php', 'search-customer.php', 'search-customer2.php', 'customer-prime-np.php', 'customer-verify.php']],
             ['label' => 'Loans',            'href' => 'loan-request.php?request_type=Requested','icon' => 'loan',      'match' => ['loan-request.php', 'loan-request2.php', 'loan-request-date.php', 'loan-details.php']],
             ['label' => 'Collections',      'href' => 'agent-collection.php',                  'icon' => 'collect',   'match' => ['agent-collection.php', 'agent-collection2.php', 'agent-past-collection.php']],
+            ['label' => 'Cash Handover',    'href' => 'cash-handover.php',                     'icon' => 'funds',     'match' => ['cash-handover.php']],
             ['label' => 'Fine Requests',    'href' => 'fine-request.php?request_type=Requested','icon' => 'fine',     'match' => ['fine-request.php', 'fine-request2.php']],
             ['group' => 'Team & Capital'],
             ['label' => 'Funds & Deposits', 'href' => 'deposit.php',                           'icon' => 'funds',     'match' => ['deposit.php', 'add-deposit.php']],
@@ -73,6 +74,7 @@ function ff_get_menu_items(string $role): array
             ['label' => 'Loans',         'href' => 'loan.php',            'icon' => 'loan',    'match' => ['loan.php', 'request-loan.php', 'view-loan.php']],
             ['label' => 'Collections',   'href' => 'collection.php',      'icon' => 'collect', 'match' => ['collection.php', 'daily-collection.php']],
             ['label' => 'Past Collect',  'href' => 'past-collection.php', 'icon' => 'funds',   'match' => ['past-collection.php']],
+            ['label' => 'Cash Handover', 'href' => 'cash-handover.php',   'icon' => 'funds',   'match' => ['cash-handover.php']],
             ['label' => 'Account',       'href' => 'agent-profile.php',   'icon' => 'user',    'match' => ['agent-profile.php', 'change-password.php']],
         ],
         default => [

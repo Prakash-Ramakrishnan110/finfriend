@@ -31,6 +31,17 @@ $dailyRows = $db_class->fetchAllPrepared(
      ORDER BY dt DESC",
     [$admin_branch_id, $fdSql, $tdSql, $admin_branch_id, $fdSql, $tdSql]
 );
+
+if (($_GET['export'] ?? '') === 'csv') {
+    require_once("../library/csv_helper.php");
+    $csvRows = array_map(static fn($r) => [
+        $r['dt'],
+        number_format((float)$r['cash_in'], 2, '.', ''),
+        number_format((float)$r['cash_out'], 2, '.', ''),
+        number_format((float)$r['cash_in'] - (float)$r['cash_out'], 2, '.', ''),
+    ], $dailyRows);
+    ff_send_csv("cash-in-out-{$fd}-to-{$td}.csv", ['Date', 'Cash In', 'Cash Out', 'Net Balance'], $csvRows);
+}
 ?>
 <!doctype html>
 <html lang="en" dir="ltr">
@@ -57,6 +68,7 @@ $dailyRows = $db_class->fetchAllPrepared(
             </div>
             <button type="submit" class="ff-btn ff-btn-primary">Apply</button>
             <a href="cash-in-out.php" class="ff-btn ff-btn-outline">Reset</a>
+            <a href="cash-in-out.php?fd=<?= urlencode($fd) ?>&amp;td=<?= urlencode($td) ?>&amp;export=csv" class="ff-btn ff-btn-outline">Export CSV</a>
           </form>
         </section>
 
