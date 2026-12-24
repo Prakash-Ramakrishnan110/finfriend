@@ -59,7 +59,16 @@ img { max-width: 100%; height: auto; }
 }
 .ff-sidebar.collapsed .ff-brand-text,
 body.app.ff-sb-collapsed .ff-brand-text,
-body.app.ff-sb-collapsed .ff-icon-img { display: none; }
+body.app.ff-sb-collapsed .ff-icon-img,
+body.app.ff-sb-collapsed .ff-nav-group { display: none; }
+.ff-nav-group {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ff-muted);
+  padding: 12px 18px 4px;
+}
 .ff-sidebar.collapsed .ff-brand-box,
 body.app.ff-sb-collapsed .ff-brand-box { justify-content: center !important; padding: 14px 8px; }
 body.app.ff-sb-collapsed .ff-sidebar-toggle svg { transform: rotate(180deg); }

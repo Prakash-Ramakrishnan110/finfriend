@@ -28,6 +28,22 @@ if (!defined('FINFRIEND_CONFIG_LOADED')) {
             }
         }
     }
+
+    // Security headers & hardened session cookie defaults (web requests only)
+    if (PHP_SAPI !== 'cli' && !headers_sent()) {
+        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+        @ini_set('session.cookie_httponly', '1');
+        @ini_set('session.use_strict_mode', '1');
+        @ini_set('session.cookie_samesite', 'Lax');
+        if ($isHttps) {
+            @ini_set('session.cookie_secure', '1');
+        }
+        header('X-Frame-Options: SAMEORIGIN');
+        header('X-Content-Type-Options: nosniff');
+        header('Referrer-Policy: strict-origin-when-cross-origin');
+        header('Permissions-Policy: geolocation=(self), camera=(self), microphone=()');
+    }
 }
 
 /**

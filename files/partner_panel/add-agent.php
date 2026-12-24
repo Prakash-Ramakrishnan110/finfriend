@@ -120,7 +120,7 @@ $branches = $db_class->fetchAllPrepared("SELECT branch_id, name FROM branch WHER
                                 <div class="ff-card-header">
                                     <h3 class="ff-card-title">Agent Details</h3>
                                 </div>
-                                <form method="post" action="add-agent.php">
+                                <form method="post" action="add-agent.php" autocomplete="off">
                                     <div class="ff-grid-2">
                                         <div class="form-group mb-3">
                                             <label class="form-label fw-semibold">Full Name <span class="text-danger">*</span></label>
@@ -165,13 +165,13 @@ $branches = $db_class->fetchAllPrepared("SELECT branch_id, name FROM branch WHER
                                     <div class="ff-grid-2">
                                         <div class="form-group mb-3">
                                             <label class="form-label fw-semibold">Username <span class="text-danger">*</span></label>
-                                            <input type="text" class="form-control" name="username" value="<?php echo htmlspecialchars($username); ?>" placeholder="Login username" required>
+                                            <input type="text" class="form-control" name="username" autocomplete="off" readonly onfocus="this.removeAttribute('readonly');" value="<?php echo htmlspecialchars($username); ?>" placeholder="Login username" required>
                                             <?php if ($usernameErr !== ''): ?><span class="text-danger small"><?php echo htmlspecialchars($usernameErr); ?></span><?php endif; ?>
                                         </div>
 
                                         <div class="form-group mb-3">
                                             <label class="form-label fw-semibold">Password <span class="text-danger">*</span></label>
-                                            <input type="password" class="form-control" name="pwd" minlength="4" placeholder="Enter password" required>
+                                            <input type="password" class="form-control" name="pwd" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly');" minlength="6" placeholder="Enter password" required>
                                             <?php if ($pwdErr !== ''): ?><span class="text-danger small"><?php echo htmlspecialchars($pwdErr); ?></span><?php endif; ?>
                                         </div>
                                     </div>

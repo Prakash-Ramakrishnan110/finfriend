@@ -1,5 +1,6 @@
-<?php 
-//Start Session  
+<?php
+require_once("../library/config.php");
+require_once("../library/security_helper.php");
 session_start();
 
 include("../library/databaseclass.php");	//DB Connection, Close function file include
@@ -36,6 +37,10 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" )
 //Final Validation
 if(empty($usernameerr) && empty($passworderr))
 {
+	$limitErr = ff_check_login_rate_limit('admin', $un);
+	if ($limitErr !== null) {
+		$err = $limitErr;
+	} else {
 	$rawPw = (string)$_POST["password"];
 	$row = $db_class->fetchOnePrepared(
 		"SELECT admin_id, users_login_password, branch_id FROM admin WHERE users_active_sts = 'Y' AND users_login_username = ? LIMIT 1",
@@ -44,6 +49,7 @@ if(empty($usernameerr) && empty($passworderr))
 
 	if ($row !== null && (DatabaseClass::verifyPassword($rawPw, $row['users_login_password']) || DatabaseClass::verifyPassword($pw, $row['users_login_password'])))
 	{
+		ff_clear_login_failures('admin', $un);
 		session_regenerate_id(true);
 		$_SESSION['admin_session'] = $row['admin_id'];
 		$_SESSION['admin_branch_id'] = $row['branch_id'];
@@ -69,7 +75,9 @@ if(empty($usernameerr) && empty($passworderr))
 	}
 	else
 	{
+		ff_record_login_failure('admin', $un);
 		$err = "Invalid Username or Password";
+	}
 	}
 }
 			

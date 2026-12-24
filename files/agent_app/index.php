@@ -1,5 +1,6 @@
-<?php 
-//Start Session  
+<?php
+require_once("../library/config.php");
+require_once("../library/security_helper.php");
 session_start();
 
 include("../library/databaseclass.php");	//DB Connection, Close function file include
@@ -36,6 +37,10 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" )
 //Final Validation
 if(empty($usernameerr) && empty($passworderr))
 {
+	$limitErr = ff_check_login_rate_limit('agent', $un);
+	if ($limitErr !== null) {
+		$err = $limitErr;
+	} else {
 	$rawPw = (string)$_POST["password"];
 	$row = $db_class->fetchOnePrepared(
 		"SELECT agent_id, password, branch_id FROM agent WHERE active_sts = 'Y' AND username = ? LIMIT 1",
@@ -44,6 +49,7 @@ if(empty($usernameerr) && empty($passworderr))
 
 	if ($row !== null && (DatabaseClass::verifyPassword($rawPw, $row['password']) || DatabaseClass::verifyPassword($pw, $row['password'])))
 	{
+		ff_clear_login_failures('agent', $un);
 		session_regenerate_id(true);
 		$_SESSION['agent_session'] = $row['agent_id'];
 		$_SESSION['agent_branch_id'] = $row['branch_id'];
@@ -69,7 +75,9 @@ if(empty($usernameerr) && empty($passworderr))
 	}
 	else
 	{
+		ff_record_login_failure('agent', $un);
 		$err = "Invalid Username or Password";
+	}
 	}
 }
 			

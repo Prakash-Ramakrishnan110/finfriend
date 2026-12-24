@@ -39,15 +39,19 @@ function ff_get_menu_items(string $role): array
 {
     return match ($role) {
         'admin' => [
+            ['group' => 'Overview'],
             ['label' => 'Dashboard',        'href' => 'userwelcome.php',                       'icon' => 'dashboard', 'match' => ['userwelcome.php']],
+            ['group' => 'Lending'],
             ['label' => 'Customers',        'href' => 'customer.php',                          'icon' => 'users',     'match' => ['customer.php', 'add-customer.php', 'view-customer.php', 'edit-customer.php', 'search-customer.php', 'search-customer2.php', 'customer-prime-np.php', 'customer-verify.php']],
             ['label' => 'Loans',            'href' => 'loan-request.php?request_type=Requested','icon' => 'loan',      'match' => ['loan-request.php', 'loan-request2.php', 'loan-request-date.php', 'loan-details.php']],
             ['label' => 'Collections',      'href' => 'agent-collection.php',                  'icon' => 'collect',   'match' => ['agent-collection.php', 'agent-collection2.php', 'agent-past-collection.php']],
             ['label' => 'Fine Requests',    'href' => 'fine-request.php?request_type=Requested','icon' => 'fine',     'match' => ['fine-request.php', 'fine-request2.php']],
+            ['group' => 'Team & Capital'],
             ['label' => 'Funds & Deposits', 'href' => 'deposit.php',                           'icon' => 'funds',     'match' => ['deposit.php', 'add-deposit.php']],
             ['label' => 'Agents',           'href' => 'agent.php',                             'icon' => 'users',     'match' => ['agent.php', 'add-agent.php']],
             ['label' => 'Partners',         'href' => 'partner.php',                           'icon' => 'funds',     'match' => ['partner.php', 'add-partner.php']],
             ['label' => 'Admins',           'href' => 'admin.php',                             'icon' => 'branch',    'match' => ['admin.php', 'add-admin.php']],
+            ['group' => 'Operations & System'],
             ['label' => 'Reports',          'href' => 'cash-in-out.php',                       'icon' => 'report',    'match' => ['cash-in-out.php', 'interest-report.php', 'outstanding-amount.php', 'outstanding-amount0.php']],
             ['label' => 'Messages',         'href' => 'messages.php',                          'icon' => 'msg',       'match' => ['messages.php']],
             ['label' => 'Support',          'href' => 'support.php',                           'icon' => 'support',   'match' => ['support.php']],
@@ -105,6 +109,9 @@ function ff_render_sidebar(string $role): void
             </button>
         </div>
         <?php foreach ($items as $item):
+            if (isset($item['group'])): ?>
+                <div class="ff-nav-group"><?= htmlspecialchars($item['group']) ?></div>
+            <?php continue; endif;
             $active = in_array($current, $item['match'], true) ? ' active' : '';
         ?>
             <a class="ff-nav-link<?= $active ?>" href="<?= htmlspecialchars($item['href']) ?>">
@@ -154,7 +161,8 @@ function ff_render_topbar(string $role, string $userLabel = '', bool $isLoggedIn
 function ff_render_bottom_nav(string $role): void
 {
     $current = basename($_SERVER['PHP_SELF'] ?? '');
-    $items = array_slice(ff_get_menu_items($role), 0, 4);
+    $allLinks = array_values(array_filter(ff_get_menu_items($role), fn($i) => isset($i['href'])));
+    $items = array_slice($allLinks, 0, 4);
     ?>
     <nav class="ff-bottom-nav">
         <?php foreach ($items as $item):
@@ -176,7 +184,7 @@ function ff_render_bottom_nav(string $role): void
                 <strong>Menu</strong>
                 <button type="button" class="ff-btn ff-btn-outline" style="min-height:36px;" onclick="document.getElementById('ffMoreDrawer').classList.remove('open')">Close</button>
             </div>
-            <?php foreach (ff_get_menu_items($role) as $item): ?>
+            <?php foreach ($allLinks as $item): ?>
                 <a class="ff-btn ff-btn-outline ff-btn-block" style="margin-bottom:8px; justify-content:flex-start;" href="<?= htmlspecialchars($item['href']) ?>">
                     <?= ff_svg_icon($item['icon']) ?>
                     <span><?= htmlspecialchars($item['label']) ?></span>

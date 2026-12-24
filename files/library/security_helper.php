@@ -1,0 +1,72 @@
+<?php
+/**
+ * FinFriend Security Helper: Login rate limiting & client IP detection.
+ */
+
+function ff_client_ip(): string
+{
+    $fwd = (string)($_SERVER['HTTP_X_FORWARDED_FOR'] ?? '');
+    if ($fwd !== '') {
+        $parts = explode(',', $fwd);
+        $ip = trim($parts[0]);
+        if (filter_var($ip, FILTER_VALIDATE_IP)) {
+            return $ip;
+        }
+    }
+    $remote = (string)($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
+    return filter_var($remote, FILTER_VALIDATE_IP) ? $remote : '0.0.0.0';
+}
+
+function ff_rate_limit_file(string $scope, string $identifier): string
+{
+    $dir = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'ff_rate_limits';
+    if (!is_dir($dir)) {
+        @mkdir($dir, 0700, true);
+    }
+    $key = hash('sha256', $scope . '|' . ff_client_ip() . '|' . strtolower(trim($identifier)));
+    return $dir . DIRECTORY_SEPARATOR . $key . '.json';
+}
+
+function ff_check_login_rate_limit(string $scope, string $identifier, int $maxAttempts = 5, int $windowSeconds = 900): ?string
+{
+    $file = ff_rate_limit_file($scope, $identifier);
+    if (!is_readable($file)) {
+        return null;
+    }
+    $raw = @file_get_contents($file);
+    $data = $raw ? json_decode($raw, true) : null;
+    if (!is_array($data)) {
+        return null;
+    }
+    $now = time();
+    $attempts = array_values(array_filter($data['attempts'] ?? [], static fn($ts) => is_int($ts) && ($now - $ts) < $windowSeconds));
+    if (count($attempts) >= $maxAttempts) {
+        $waitMin = (int)ceil(($windowSeconds - ($now - min($attempts))) / 60);
+        return "Too many failed login attempts. Please try again in {$waitMin} minute(s).";
+    }
+    return null;
+}
+
+function ff_record_login_failure(string $scope, string $identifier, int $windowSeconds = 900): void
+{
+    $file = ff_rate_limit_file($scope, $identifier);
+    $now = time();
+    $attempts = [];
+    if (is_readable($file)) {
+        $raw = @file_get_contents($file);
+        $data = $raw ? json_decode($raw, true) : null;
+        if (is_array($data)) {
+            $attempts = array_values(array_filter($data['attempts'] ?? [], static fn($ts) => is_int($ts) && ($now - $ts) < $windowSeconds));
+        }
+    }
+    $attempts[] = $now;
+    @file_put_contents($file, json_encode(['attempts' => $attempts]), LOCK_EX);
+}
+
+function ff_clear_login_failures(string $scope, string $identifier): void
+{
+    $file = ff_rate_limit_file($scope, $identifier);
+    if (is_file($file)) {
+        @unlink($file);
+    }
+}

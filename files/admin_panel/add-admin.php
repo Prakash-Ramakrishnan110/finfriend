@@ -127,7 +127,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                                 <div class="ff-card-header">
                                     <h3 class="ff-card-title">Admin User Details</h3>
                                 </div>
-                                <form method="post" action="add-admin.php">
+                                <form method="post" action="add-admin.php" autocomplete="off">
                                     <div class="ff-grid-2">
                                         <div class="form-group mb-3">
                                             <label class="form-label fw-semibold">Full Name <span class="text-danger">*</span></label>
@@ -168,13 +168,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                                     <div class="ff-grid-2">
                                         <div class="form-group mb-3">
                                             <label class="form-label fw-semibold">Username <span class="text-danger">*</span></label>
-                                            <input type="text" class="form-control" name="un" value="<?php echo htmlspecialchars($un); ?>" placeholder="Login username" required>
+                                            <input type="text" class="form-control" name="un" autocomplete="off" readonly onfocus="this.removeAttribute('readonly');" value="<?php echo htmlspecialchars($un); ?>" placeholder="Login username" required>
                                             <?php if ($unErr !== ''): ?><span class="text-danger small"><?php echo htmlspecialchars($unErr); ?></span><?php endif; ?>
                                         </div>
 
                                         <div class="form-group mb-3">
                                             <label class="form-label fw-semibold">Password <span class="text-danger">*</span></label>
-                                            <input type="password" class="form-control" name="pwd" minlength="6" placeholder="At least 6 characters" required>
+                                            <input type="password" class="form-control" name="pwd" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly');" minlength="6" placeholder="At least 6 characters" required>
                                             <?php if ($pwdErr !== ''): ?><span class="text-danger small"><?php echo htmlspecialchars($pwdErr); ?></span><?php endif; ?>
                                         </div>
                                     </div>

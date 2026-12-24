@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/_bootstrap.php';
+require_once __DIR__ . '/../../library/security_helper.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     ff_json_out(['ok' => false, 'error' => 'Method not allowed'], 405);
@@ -13,13 +14,20 @@ if (strlen($mobile) !== 10 || $password === '') {
     ff_json_out(['ok' => false, 'error' => 'Enter 10-digit mobile number and password'], 422);
 }
 
+$limitErr = ff_check_login_rate_limit('customer_api', $mobile);
+if ($limitErr !== null) {
+    ff_json_out(['ok' => false, 'error' => $limitErr], 429);
+}
+
 $cust = $db_class->fetchOnePrepared(
     "SELECT customer_id, name, mobileno, password, terms_accepted_at FROM customer WHERE mobileno = ? AND deleted_at IS NULL LIMIT 1",
     [$mobile]
 );
 if ($cust === null || !DatabaseClass::verifyPassword($password, (string)$cust['password'])) {
+    ff_record_login_failure('customer_api', $mobile);
     ff_json_out(['ok' => false, 'error' => 'Invalid mobile number or password'], 401);
 }
+ff_clear_login_failures('customer_api', $mobile);
 
 if (DatabaseClass::needsPasswordRehash((string)$cust['password'])) {
     $db_class->prepareAndExecute("UPDATE customer SET password = ? WHERE customer_id = ?", [DatabaseClass::hashPassword($password), $cust['customer_id']]);

@@ -123,11 +123,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
               </div>
               <div>
                 <label style="display:block; font-size:13px; font-weight:600; margin-bottom:6px;">Username *</label>
-                <input type="text" name="un" class="form-control" value="<?= htmlspecialchars($un) ?>" required>
+                <input type="text" name="un" class="form-control" autocomplete="off" readonly onfocus="this.removeAttribute('readonly');" value="<?= htmlspecialchars($un) ?>" required>
               </div>
               <div>
                 <label style="display:block; font-size:13px; font-weight:600; margin-bottom:6px;">Password *</label>
-                <input type="password" name="pwd" class="form-control" required>
+                <input type="password" name="pwd" class="form-control" autocomplete="new-password" minlength="6" readonly onfocus="this.removeAttribute('readonly');" required>
               </div>
             </div>
             <div style="margin-top:18px; display:flex; gap:10px; flex-wrap:wrap;">
