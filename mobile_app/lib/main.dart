@@ -360,8 +360,17 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   int _tab = 0;
   bool _loading = true;
+  bool _kycSubmitting = false;
   String? _error;
+  String? _kycError;
   Map<String, dynamic> _home = {};
+  final _aadhaarCtrl = TextEditingController();
+  final _panCtrl = TextEditingController();
+  final _bankNameCtrl = TextEditingController();
+  final _bankAcCtrl = TextEditingController();
+  final _ifscCtrl = TextEditingController();
+  final _addressCtrl = TextEditingController();
+  final _pinCtrl = TextEditingController();
 
   @override
   void initState() {
@@ -592,26 +601,152 @@ class _MainShellState extends State<MainShell> {
   }
 
   Widget _buildDocsTab(bool isTa) {
+    final status = (_home['status'] ?? 'new').toString();
     final p = (_home['profile'] as Map<String, dynamic>?) ?? {};
+    final needsInput = status == 'new' || status == 'kyc_incomplete' || status == 'kyc_rejected';
+
+    if (!needsInput) {
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Card(
+            child: ListTile(
+              title: const Text('Aadhaar (Masked)'),
+              subtitle: Text((p['aadhaar_masked'] ?? '-').toString()),
+            ),
+          ),
+          Card(
+            child: ListTile(
+              title: const Text('PAN Card'),
+              subtitle: Text((p['pan'] ?? '-').toString()),
+            ),
+          ),
+          Card(
+            child: ListTile(
+              title: const Text('Bank & IFSC'),
+              subtitle: Text('${p['bank_name'] ?? '-'} (${p['ifsc'] ?? '-'})'),
+            ),
+          ),
+        ],
+      );
+    }
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Card(
-          child: ListTile(
-            title: const Text('Aadhaar (Masked)'),
-            subtitle: Text((p['aadhaar_masked'] ?? '-').toString()),
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: FinFriendColors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFE5E7EB)),
           ),
-        ),
-        Card(
-          child: ListTile(
-            title: const Text('PAN Card'),
-            subtitle: Text((p['pan'] ?? '-').toString()),
-          ),
-        ),
-        Card(
-          child: ListTile(
-            title: const Text('Bank & IFSC'),
-            subtitle: Text('${p['bank_name'] ?? '-'} (${p['ifsc'] ?? '-'})'),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                isTa ? 'KYC விவரங்களை சமர்ப்பிக்கவும்' : 'Complete Your KYC',
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Enter your Aadhaar, PAN, Bank & Address details to unlock your loan offer.',
+                style: TextStyle(fontSize: 13, color: FinFriendColors.muted),
+              ),
+              const SizedBox(height: 14),
+              if (_kycError != null)
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(color: const Color(0xFFFEE2E2), borderRadius: BorderRadius.circular(8)),
+                  child: Text(_kycError!, style: const TextStyle(color: FinFriendColors.danger, fontWeight: FontWeight.w600, fontSize: 13)),
+                ),
+              TextField(
+                controller: _aadhaarCtrl,
+                keyboardType: TextInputType.number,
+                maxLength: 12,
+                decoration: const InputDecoration(labelText: 'Aadhaar Number (12 digits) *', border: OutlineInputBorder(), counterText: ''),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _panCtrl,
+                textCapitalization: TextCapitalization.characters,
+                maxLength: 10,
+                decoration: const InputDecoration(labelText: 'PAN Number (e.g. ABCDE1234F) *', border: OutlineInputBorder(), counterText: ''),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _bankNameCtrl,
+                decoration: const InputDecoration(labelText: 'Bank Name *', border: OutlineInputBorder()),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _bankAcCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Bank Account Number *', border: OutlineInputBorder()),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _ifscCtrl,
+                textCapitalization: TextCapitalization.characters,
+                maxLength: 11,
+                decoration: const InputDecoration(labelText: 'IFSC Code *', border: OutlineInputBorder(), counterText: ''),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _addressCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(labelText: 'Residential Address *', border: OutlineInputBorder()),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _pinCtrl,
+                keyboardType: TextInputType.number,
+                maxLength: 6,
+                decoration: const InputDecoration(labelText: 'PIN Code (6 digits) *', border: OutlineInputBorder(), counterText: ''),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                height: 48,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: FinFriendColors.brandRed,
+                    foregroundColor: FinFriendColors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  onPressed: _kycSubmitting
+                      ? null
+                      : () async {
+                          setState(() { _kycSubmitting = true; _kycError = null; });
+                          final res = await ApiClient.post('kyc_draft.php', {
+                            'step': 4,
+                            'submit': true,
+                            'data': {
+                              'aadhar': _aadhaarCtrl.text.trim(),
+                              'pan': _panCtrl.text.trim().toUpperCase(),
+                              'bank_name': _bankNameCtrl.text.trim(),
+                              'bank_acno': _bankAcCtrl.text.trim(),
+                              'bank_ifsc': _ifscCtrl.text.trim().toUpperCase(),
+                              'address': _addressCtrl.text.trim(),
+                              'pincode': _pinCtrl.text.trim(),
+                            },
+                          });
+                          if (!mounted) return;
+                          setState(() => _kycSubmitting = false);
+                          if (res['ok'] == true && res['submitted'] == true) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('KYC submitted for verification!')),
+                            );
+                            setState(() => _tab = 0);
+                            _loadHome();
+                          } else {
+                            setState(() => _kycError = (res['error'] ?? 'Could not submit KYC').toString());
+                          }
+                        },
+                  child: Text(_kycSubmitting ? 'Submitting KYC...' : 'Submit KYC for Verification', style: const TextStyle(fontWeight: FontWeight.w700)),
+                ),
+              ),
+            ],
           ),
         ),
       ],
