@@ -4,37 +4,44 @@ require_once("../library/support_helper.php");
 ff_ensure_support_ticket_columns($db_class);
 
 $msg = '';
+$err = '';
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
-    $tid = (int)($_POST['ticket_id'] ?? 0);
-    $status = in_array((string)($_POST['status'] ?? ''), ['open', 'in_progress', 'resolved'], true) ? (string)$_POST['status'] : 'open';
-    $reply = trim((string)($_POST['admin_reply'] ?? ''));
+    if (!ff_verify_csrf()) {
+        $err = 'Invalid or expired form token. Please refresh and try again.';
+    } else {
+        $tid = (int)($_POST['ticket_id'] ?? 0);
+        $status = in_array((string)($_POST['status'] ?? ''), ['open', 'in_progress', 'resolved'], true) ? (string)$_POST['status'] : 'open';
+        $reply = trim((string)($_POST['admin_reply'] ?? ''));
 
-    if ($tid > 0) {
-        if ($isSuperAdmin) {
-            $allowed = $db_class->fetchOnePrepared("SELECT ticket_id FROM support_tickets WHERE ticket_id = ?", [$tid]);
-        } else {
-            $allowed = $db_class->fetchOnePrepared(
-                "SELECT st.ticket_id
-                 FROM support_tickets st
-                 LEFT JOIN customer c ON st.sender_type = 'customer' AND c.customer_id = st.customer_id
-                 LEFT JOIN agent ag ON st.sender_type = 'agent' AND ag.agent_id = st.sender_id
-                 WHERE st.ticket_id = ?
-                   AND (
-                     st.branch_id = ?
-                     OR c.branch_id = ?
-                     OR ag.branch_id = ?
-                     OR (st.sender_type = 'partner' AND EXISTS (SELECT 1 FROM branch b WHERE b.created_by = 'partner' AND b.created_by_id = st.sender_id AND b.branch_id = ?))
-                   )",
-                [$tid, $admin_branch_id, $admin_branch_id, $admin_branch_id, $admin_branch_id]
-            );
-        }
-        if ($allowed) {
-            $db_class->prepareAndExecute(
-                "UPDATE support_tickets SET status = ?, admin_reply = ? WHERE ticket_id = ?",
-                [$status, $reply, $tid]
-            );
-            ff_audit_log($db_class, $utype, (int)$uid, 'ticket_updated', 'support_ticket', $tid, ['status' => $status]);
-            $msg = "Ticket #$tid updated.";
+        if ($tid > 0) {
+            if ($isSuperAdmin) {
+                $allowed = $db_class->fetchOnePrepared("SELECT ticket_id FROM support_tickets WHERE ticket_id = ?", [$tid]);
+            } else {
+                $allowed = $db_class->fetchOnePrepared(
+                    "SELECT st.ticket_id
+                     FROM support_tickets st
+                     LEFT JOIN customer c ON st.sender_type = 'customer' AND c.customer_id = st.customer_id
+                     LEFT JOIN agent ag ON st.sender_type = 'agent' AND ag.agent_id = st.sender_id
+                     WHERE st.ticket_id = ?
+                       AND (
+                         st.branch_id = ?
+                         OR c.branch_id = ?
+                         OR ag.branch_id = ?
+                         OR (st.sender_type = 'partner' AND EXISTS (SELECT 1 FROM branch b WHERE b.created_by = 'partner' AND b.created_by_id = st.sender_id AND b.branch_id = ?))
+                       )",
+                    [$tid, $admin_branch_id, $admin_branch_id, $admin_branch_id, $admin_branch_id]
+                );
+            }
+            if ($allowed) {
+                $db_class->prepareAndExecute(
+                    "UPDATE support_tickets SET status = ?, admin_reply = ? WHERE ticket_id = ?",
+                    [$status, $reply, $tid]
+                );
+                ff_audit_log($db_class, $utype, (int)$uid, 'ticket_updated', 'support_ticket', $tid, ['status' => $status]);
+                $msg = "Ticket #$tid updated.";
+            } else {
+                ff_deny_access($db_class, $utype, (int)$uid, 'Cannot update a support ticket outside your branch.', 'support_ticket', $tid);
+            }
         }
     }
 }
@@ -42,7 +49,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 $ticketSql = "SELECT st.*,
                      c.name AS customer_name, c.mobileno AS customer_mobile,
                      ag.name AS agent_name, ag.mobileno AS agent_mobile,
-                     pt.name AS partner_name, pt.mobileno AS partner_mobile
+                     pt.contact_name AS partner_name, pt.contact_mobileno AS partner_mobile
               FROM support_tickets st
               LEFT JOIN customer c ON st.sender_type = 'customer' AND c.customer_id = st.customer_id
               LEFT JOIN agent ag ON st.sender_type = 'agent' AND ag.agent_id = st.sender_id
@@ -81,6 +88,9 @@ $deletions = $db_class->fetchAllPrepared(
 
         <?php if ($msg !== ''): ?>
           <div class="ff-state ff-state-success" style="margin-bottom:14px;"><?= htmlspecialchars($msg) ?></div>
+        <?php endif; ?>
+        <?php if ($err !== ''): ?>
+          <div class="ff-state ff-state-danger" style="margin-bottom:14px;"><?= htmlspecialchars($err) ?></div>
         <?php endif; ?>
 
         <section class="ff-card" style="margin-bottom:16px;">
@@ -121,6 +131,7 @@ $deletions = $db_class->fetchAllPrepared(
                       <td data-label="Status"><span class="ff-badge <?= $badge ?>"><?= htmlspecialchars((string)$t['status']) ?></span></td>
                       <td data-label="Reply">
                         <form method="post" action="" style="display:flex; gap:6px; flex-wrap:wrap;">
+                          <?= ff_csrf_field() ?>
                           <input type="hidden" name="ticket_id" value="<?= (int)$t['ticket_id'] ?>">
                           <select name="status" class="form-select" style="width:auto; min-width:120px;">
                             <option value="open" <?= $t['status'] === 'open' ? 'selected' : '' ?>>Open</option>

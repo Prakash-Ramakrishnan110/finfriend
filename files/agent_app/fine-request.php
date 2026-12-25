@@ -2,6 +2,7 @@
 include("admin-session-header.php");
 require_once("../library/LoanCalculator.php");
 require_once("../library/audit_helper.php");
+require_once("../library/security_helper.php");
 
 $timezone = new DateTimeZone("Asia/Kolkata");
 $now = new DateTime('now', $timezone);
@@ -12,7 +13,10 @@ $msg = '';
 $err = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $lsid = (int)($_POST['loan_schedule_id'] ?? 0);
+    if (!ff_verify_csrf()) {
+        $err = 'Invalid or expired form token. Please refresh and try again.';
+    } else {
+        $lsid = (int)($_POST['loan_schedule_id'] ?? 0);
     $reqAmt = (float)($_POST['fine_request_amount'] ?? -1);
     $reason = trim((string)($_POST['reason'] ?? ''));
 
@@ -66,6 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $msg = "Fine request submitted for installment #$lsid. Admin approval is required.";
             }
         }
+    }
     }
 }
 
@@ -126,6 +131,7 @@ $myRequests = $db_class->fetchAllPrepared(
             <div class="ff-state ff-state-empty">No eligible pending installments for your assigned customers.</div>
           <?php else: ?>
             <form method="post" action="" class="row g-3">
+              <?= ff_csrf_field() ?>
               <div class="col-md-5">
                 <label class="form-label">Customer Installment</label>
                 <select name="loan_schedule_id" class="form-select" required>

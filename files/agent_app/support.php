@@ -27,6 +27,7 @@ require_once("../library/support_helper.php");
         <section class="ff-card" style="margin-bottom:16px;">
           <h2 style="margin:0 0 12px; font-size:16px; font-weight:700;">Raise Support Ticket to Admin</h2>
           <form method="post" action="" class="row g-3">
+            <?= ff_csrf_field() ?>
             <div class="col-md-5">
               <label class="form-label">Subject</label>
               <input type="text" name="subject" class="form-control" maxlength="200" required placeholder="Brief summary of issue">

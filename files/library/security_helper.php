@@ -70,3 +70,29 @@ function ff_clear_login_failures(string $scope, string $identifier): void
         @unlink($file);
     }
 }
+
+function ff_csrf_token(): string
+{
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+        @session_start();
+    }
+    if (empty($_SESSION['ff_csrf_token']) || !is_string($_SESSION['ff_csrf_token'])) {
+        $_SESSION['ff_csrf_token'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['ff_csrf_token'];
+}
+
+function ff_csrf_field(): string
+{
+    return '<input type="hidden" name="csrf_token" value="' . htmlspecialchars(ff_csrf_token(), ENT_QUOTES, 'UTF-8') . '">';
+}
+
+function ff_verify_csrf(): bool
+{
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+        @session_start();
+    }
+    $sent = (string)($_POST['csrf_token'] ?? '');
+    $expected = (string)($_SESSION['ff_csrf_token'] ?? '');
+    return $sent !== '' && $expected !== '' && hash_equals($expected, $sent);
+}

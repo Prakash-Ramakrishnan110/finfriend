@@ -1,5 +1,6 @@
 <?php
 include("admin-session-header.php");
+require_once("../library/security_helper.php");
 
 $ownBranches = $db_class->fetchAllPrepared(
     "SELECT branch_id, name FROM branch WHERE created_by = 'partner' AND created_by_id = ? AND active_sts = 'Y' ORDER BY branch_id DESC",
@@ -23,6 +24,9 @@ $pwdErr = '';
 $branchErr = '';
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
+    if (!ff_verify_csrf()) {
+        ff_deny_access($db_class, $utype, (int)$uid, 'Invalid or expired CSRF token.', 'admin', null);
+    }
     if (empty($_POST["clientname"])) {
         $clientnameErr = "Enter the name";
     } else {
@@ -161,6 +165,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                                     <h3 class="ff-card-title">Admin User Details</h3>
                                 </div>
                                 <form method="post" action="add-admin.php" autocomplete="off">
+                                    <?= ff_csrf_field() ?>
                                     <div class="ff-grid-2">
                                         <div class="form-group mb-3">
                                             <label class="form-label fw-semibold">Full Name <span class="text-danger">*</span></label>
