@@ -13,10 +13,11 @@ $d = $date->format('Y/m/d');
 
 $db_class->beginTransaction();
 try {
-    $req = $db_class->fetchOnePrepared(
-        "SELECT loan_id, loan_request_id, customer_id, requested_by, requested_by_id, branch_id FROM loan_request WHERE md5(loan_request_id) = ? LIMIT 1",
-        [$lrid]
-    );
+    $lridInt = $db_class->resolveHashedId('loan_request', 'loan_request_id', $lrid);
+    $req = $lridInt > 0 ? $db_class->fetchOnePrepared(
+        "SELECT loan_id, loan_request_id, customer_id, requested_by, requested_by_id, branch_id FROM loan_request WHERE loan_request_id = ? LIMIT 1",
+        [$lridInt]
+    ) : null;
     if ($req === null) {
         throw new RuntimeException('Loan request not found.');
     }

@@ -43,8 +43,8 @@ if(empty($usernameerr) && empty($passworderr))
 	} else {
 	$rawPw = (string)$_POST["password"];
 	$row = $db_class->fetchOnePrepared(
-		"SELECT agent_id, password, branch_id FROM agent WHERE active_sts = 'Y' AND username = ? LIMIT 1",
-		[$un]
+		"SELECT agent_id, password, branch_id FROM agent WHERE active_sts = 'Y' AND (username = ? OR mobileno = ?) LIMIT 1",
+		[$un, $un]
 	);
 
 	if ($row !== null && (DatabaseClass::verifyPassword($rawPw, $row['password']) || DatabaseClass::verifyPassword($pw, $row['password'])))

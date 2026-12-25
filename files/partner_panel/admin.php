@@ -6,7 +6,8 @@ $statusMsg = '';
 $alertType = 'success';
 
 if (isset($_GET['delete']) && $_GET['delete'] !== '') {
-    $targetRow = $db_class->fetchOnePrepared("SELECT admin_id, branch_id, users_type FROM admin WHERE md5(admin_id) = ? LIMIT 1", [(string)$_GET['delete']]);
+    $adInt = $db_class->resolveHashedId('admin', 'admin_id', (string)$_GET['delete']);
+    $targetRow = $adInt > 0 ? $db_class->fetchOnePrepared("SELECT admin_id, branch_id, users_type FROM admin WHERE admin_id = ? LIMIT 1", [$adInt]) : null;
     if ($targetRow === null || strcasecmp((string)$targetRow['users_type'], 'Admin') !== 0 || !in_array((int)$targetRow['branch_id'], $ownBranchIds, true)) {
         ff_deny_access($db_class, $utype, (int)$uid, 'Cannot deactivate Super Admin or an Admin outside your branches.', 'admin', $targetRow ? (int)$targetRow['admin_id'] : null);
     }
@@ -15,7 +16,8 @@ if (isset($_GET['delete']) && $_GET['delete'] !== '') {
     $statusMsg = "Branch Admin deactivated.";
     $alertType = 'error';
 } elseif (isset($_GET['act']) && $_GET['act'] !== '') {
-    $targetRow = $db_class->fetchOnePrepared("SELECT admin_id, branch_id, users_type FROM admin WHERE md5(admin_id) = ? LIMIT 1", [(string)$_GET['act']]);
+    $adInt = $db_class->resolveHashedId('admin', 'admin_id', (string)$_GET['act']);
+    $targetRow = $adInt > 0 ? $db_class->fetchOnePrepared("SELECT admin_id, branch_id, users_type FROM admin WHERE admin_id = ? LIMIT 1", [$adInt]) : null;
     if ($targetRow === null || strcasecmp((string)$targetRow['users_type'], 'Admin') !== 0 || !in_array((int)$targetRow['branch_id'], $ownBranchIds, true)) {
         ff_deny_access($db_class, $utype, (int)$uid, 'Cannot activate Super Admin or an Admin outside your branches.', 'admin', $targetRow ? (int)$targetRow['admin_id'] : null);
     }

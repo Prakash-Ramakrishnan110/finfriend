@@ -52,8 +52,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if ($dep_dateErr === '' && $dep_amountErr === '' && $no_loanErr === '' && $dep_methodErr === '' && $branch_idErr === '') {
         $timezone = new DateTimeZone("Asia/Kolkata");
         $date = new DateTime("now", $timezone);
-        $t = $date->format('H:i:s A');
-        $d = $date->format("Y/m/d");
+        $t = $date->format('H:i:s');
+        $d = $date->format('Y-m-d');
         $loanCount = (int)$no_loan;
 
         try {
@@ -61,7 +61,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
             $db_class->prepareAndExecute(
                 "INSERT INTO partner_investment (partner_id, batch_id, amount, no_loans, deposit_method, status, created_date, created_time, created_by, created_by_id, branch_id)
-                 VALUES (?, '', ?, ?, ?, 'Y', ?, ?, ?, ?, ?)",
+                 VALUES (?, 0, ?, ?, ?, 'Y', ?, ?, ?, ?, ?)",
                 [$uid, $dep_amount, $loanCount, $dep_method, $d, $t, $utype, $uid, $branch_id]
             );
             $lid = $db_class->lastInsertId();

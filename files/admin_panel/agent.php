@@ -1,5 +1,20 @@
 <?php
 include("admin-session-header.php");
+require_once("../library/password_reset_helper.php");
+
+$resetLink = '';
+$resetAgentName = '';
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reset_agent_id'])) {
+    $aid = (int)$_POST['reset_agent_id'];
+    $agRow = $db_class->fetchOnePrepared("SELECT agent_id, name FROM agent WHERE agent_id = ? AND branch_id = ? LIMIT 1", [$aid, $admin_branch_id]);
+    if ($agRow !== null) {
+        $tok = ff_create_password_reset_token($db_class, 'agent', (int)$agRow['agent_id'], $utype, (int)$uid);
+        $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+        $host = (string)($_SERVER['HTTP_HOST'] ?? 'devasena.fusionengine.in');
+        $resetLink = $scheme . '://' . $host . '/agent_app/reset-password.php?token=' . urlencode($tok);
+        $resetAgentName = (string)$agRow['name'];
+    }
+}
 
 $agents = $db_class->fetchAllPrepared(
     "SELECT agent_id, name, mobileno, email_id, username, active_sts
@@ -25,6 +40,17 @@ $agents = $db_class->fetchAllPrepared(
           <a href="add-agent.php" class="ff-btn ff-btn-brand">+ Add Agent</a>
         </div>
 
+        <?php if ($resetLink !== ''): ?>
+          <div class="ff-state ff-state-success" style="margin-bottom:16px;">
+            <strong>15-Minute Reset Link for <?= htmlspecialchars($resetAgentName) ?>:</strong>
+            <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <input type="text" readonly value="<?= htmlspecialchars($resetLink) ?>" id="ffResetUrl" class="form-control" style="flex:1; min-width:220px;" onclick="this.select();">
+              <button type="button" class="ff-btn ff-btn-primary ff-btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('ffResetUrl').value); this.textContent='Copied!';">Copy Link</button>
+            </div>
+            <div style="font-size:12px; margin-top:6px;">Send this single-use link to the agent on WhatsApp. It expires in 15 minutes.</div>
+          </div>
+        <?php endif; ?>
+
         <section class="ff-card">
           <?php if (count($agents) === 0): ?>
             <div class="ff-state ff-state-empty">No agents found in this branch.</div>
@@ -32,7 +58,7 @@ $agents = $db_class->fetchAllPrepared(
             <div class="ff-table-wrap">
               <table class="ff-table">
                 <thead>
-                  <tr><th>ID</th><th>Name</th><th>Username</th><th>Mobile</th><th>Email</th><th>Status</th></tr>
+                  <tr><th>ID</th><th>Name</th><th>Username</th><th>Mobile</th><th>Email</th><th>Status</th><th>Actions</th></tr>
                 </thead>
                 <tbody>
                   <?php foreach ($agents as $ag):
@@ -48,6 +74,12 @@ $agents = $db_class->fetchAllPrepared(
                         <span class="ff-badge <?= $isActive ? 'ff-badge-success' : 'ff-badge-danger' ?>">
                           <?= $isActive ? 'Active' : 'Inactive' ?>
                         </span>
+                      </td>
+                      <td data-label="Actions">
+                        <form method="post" action="" style="display:inline;">
+                          <input type="hidden" name="reset_agent_id" value="<?= (int)$ag['agent_id'] ?>">
+                          <button type="submit" class="ff-btn ff-btn-outline ff-btn-sm">Reset Password</button>
+                        </form>
                       </td>
                     </tr>
                   <?php endforeach; ?>

@@ -5,11 +5,13 @@ $statusMsg = '';
 $alertType = 'success';
 
 if (isset($_GET['delete']) && $_GET['delete'] !== '') {
-    $db_class->prepareAndExecute("UPDATE agent SET active_sts = 'N' WHERE md5(agent_id) = ?", [(string)$_GET['delete']]);
+    $agInt = $db_class->resolveHashedId('agent', 'agent_id', (string)$_GET['delete']);
+    if ($agInt > 0) $db_class->prepareAndExecute("UPDATE agent SET active_sts = 'N' WHERE agent_id = ?", [$agInt]);
     $statusMsg = "Agent deactivated.";
     $alertType = 'error';
 } elseif (isset($_GET['act']) && $_GET['act'] !== '') {
-    $db_class->prepareAndExecute("UPDATE agent SET active_sts = 'Y' WHERE md5(agent_id) = ?", [(string)$_GET['act']]);
+    $agInt = $db_class->resolveHashedId('agent', 'agent_id', (string)$_GET['act']);
+    if ($agInt > 0) $db_class->prepareAndExecute("UPDATE agent SET active_sts = 'Y' WHERE agent_id = ?", [$agInt]);
     $statusMsg = "Agent activated.";
 } elseif (isset($_GET['status']) && $_GET['status'] !== '') {
     $statusMsg = (string)$_GET['status'];

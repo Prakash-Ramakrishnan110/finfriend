@@ -3,14 +3,15 @@ include("admin-session-header.php");
 require_once("../library/LoanCalculator.php");
 
 $lrid = (string)($_REQUEST['lrid'] ?? $_REQUEST['lsid'] ?? '');
-$schedule = $lrid !== ''
+$lsidInt = $db_class->resolveHashedId('loan_schedule', 'loan_schedule_id', $lrid);
+$schedule = $lsidInt > 0
     ? $db_class->fetchOnePrepared(
         "SELECT ls.*, c.name AS customer_name, c.mobileno, a.name AS agent_name
          FROM loan_schedule ls
          LEFT JOIN customer c ON c.customer_id = ls.customer_id
          LEFT JOIN agent a ON a.agent_id = ls.fine__request_by_id AND ls.fine_request_by = 'agent'
-         WHERE md5(ls.loan_schedule_id) = ? LIMIT 1",
-        [$lrid]
+         WHERE ls.loan_schedule_id = ? LIMIT 1",
+        [$lsidInt]
     )
     : null;
 

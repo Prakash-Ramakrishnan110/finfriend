@@ -44,17 +44,17 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if ($dep_dateErr === '' && $dep_amountErr === '' && $no_loanErr === '' && $dep_methodErr === '') {
         $timezone = new DateTimeZone("Asia/Kolkata");
         $date = new DateTime("now", $timezone);
-        $t = $date->format('H:i:s A');
-        $d = $date->format("Y/m/d");
+        $t = $date->format('H:i:s');
+        $d = $date->format('Y-m-d');
         $loanCount = (int)$no_loan;
 
         try {
             $db_class->beginTransaction();
 
             $db_class->prepareAndExecute(
-                "INSERT INTO partner_investment (partner_id, batch_id, amount, no_loans, deposit_method, status, created_date, created_time, created_by, created_by_id)
-                 VALUES (?, '', ?, ?, ?, 'Y', ?, ?, ?, ?)",
-                [$uid, $dep_amount, $loanCount, $dep_method, $d, $t, $utype, $uid]
+                "INSERT INTO partner_investment (partner_id, batch_id, amount, no_loans, deposit_method, status, created_date, created_time, created_by, created_by_id, branch_id)
+                 VALUES (?, 0, ?, ?, ?, 'Y', ?, ?, ?, ?, ?)",
+                [$uid, $dep_amount, $loanCount, $dep_method, $d, $t, $utype, $uid, $admin_branch_id]
             );
             $lid = $db_class->lastInsertId();
 
@@ -65,9 +65,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
             for ($i = 0; $i < $loanCount; $i++) {
                 $db_class->prepareAndExecute(
-                    "INSERT INTO loan (partner_id, batch_id, amount, loan_status, active_status, created_date, created_time, created_by, created_by_id)
-                     VALUES (?, ?, ?, 'Sales', 'Y', ?, ?, ?, ?)",
-                    [$uid, $lid, (string)$unitAmount, $d, $t, $utype, $uid]
+                    "INSERT INTO loan (partner_id, batch_id, amount, loan_status, active_status, created_date, created_time, created_by, created_by_id, branch_id)
+                     VALUES (?, ?, ?, 'Sales', 'Y', ?, ?, ?, ?, ?)",
+                    [$uid, $lid, (string)$unitAmount, $d, $t, $utype, $uid, $admin_branch_id]
                 );
             }
 

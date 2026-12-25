@@ -35,6 +35,9 @@ $loanId = (int)($_GET['loan_id'] ?? 0);
 $loanHash = trim((string)($_GET['lid'] ?? ''));
 
 $loan = null;
+if ($loanId <= 0 && $loanHash !== '') {
+    $loanId = $db->resolveHashedId('loan_disbursed', 'loan_id', $loanHash);
+}
 if ($loanId > 0) {
     $loan = $db->fetchOnePrepared(
         "SELECT ld.*, c.name AS customer_name, c.mobileno AS customer_mobile, c.address AS customer_address, c.agent_id AS customer_agent_id, b.name AS branch_name
@@ -45,14 +48,15 @@ if ($loanId > 0) {
         [$loanId]
     );
 } elseif ($loanHash !== '') {
-    $loan = $db->fetchOnePrepared(
+    $resolvedLoanId = $db->resolveHashedId('loan_disbursed', 'loan_id', $loanHash);
+    $loan = $resolvedLoanId > 0 ? $db->fetchOnePrepared(
         "SELECT ld.*, c.name AS customer_name, c.mobileno AS customer_mobile, c.address AS customer_address, c.agent_id AS customer_agent_id, b.name AS branch_name
          FROM loan_disbursed ld
          LEFT JOIN customer c ON c.customer_id = ld.customer_id
          LEFT JOIN branch b ON b.branch_id = ld.branch_id
-         WHERE md5(ld.loan_id) = ? LIMIT 1",
-        [$loanHash]
-    );
+         WHERE ld.loan_id = ? LIMIT 1",
+        [$resolvedLoanId]
+    ) : null;
 }
 
 if ($loan !== null) {

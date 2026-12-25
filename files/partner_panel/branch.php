@@ -5,7 +5,8 @@ $statusMsg = '';
 $alertType = 'success';
 
 if (isset($_GET['delete']) && $_GET['delete'] !== '') {
-    $bRow = $db_class->fetchOnePrepared("SELECT branch_id FROM branch WHERE md5(branch_id) = ? AND created_by = 'partner' AND created_by_id = ? LIMIT 1", [(string)$_GET['delete'], (int)$uid]);
+    $bidInt = $db_class->resolveHashedId('branch', 'branch_id', (string)$_GET['delete']);
+    $bRow = $bidInt > 0 ? $db_class->fetchOnePrepared("SELECT branch_id FROM branch WHERE branch_id = ? AND created_by = 'partner' AND created_by_id = ? LIMIT 1", [$bidInt, (int)$uid]) : null;
     if ($bRow === null) {
         ff_deny_access($db_class, $utype, (int)$uid, 'Branch belongs to another partner.', 'branch', null);
     }
@@ -14,7 +15,8 @@ if (isset($_GET['delete']) && $_GET['delete'] !== '') {
     $statusMsg = "Branch deactivated.";
     $alertType = 'error';
 } elseif (isset($_GET['act']) && $_GET['act'] !== '') {
-    $bRow = $db_class->fetchOnePrepared("SELECT branch_id FROM branch WHERE md5(branch_id) = ? AND created_by = 'partner' AND created_by_id = ? LIMIT 1", [(string)$_GET['act'], (int)$uid]);
+    $bidInt = $db_class->resolveHashedId('branch', 'branch_id', (string)$_GET['act']);
+    $bRow = $bidInt > 0 ? $db_class->fetchOnePrepared("SELECT branch_id FROM branch WHERE branch_id = ? AND created_by = 'partner' AND created_by_id = ? LIMIT 1", [$bidInt, (int)$uid]) : null;
     if ($bRow === null) {
         ff_deny_access($db_class, $utype, (int)$uid, 'Branch belongs to another partner.', 'branch', null);
     }

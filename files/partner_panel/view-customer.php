@@ -2,9 +2,10 @@
 include("admin-session-header.php");
 
 $cid = trim((string)($_REQUEST['cid'] ?? ''));
-$cust = $cid !== '' ? $db_class->fetchOnePrepared(
-    "SELECT c.*, b.name AS branch_name FROM customer c LEFT JOIN branch b ON b.branch_id = c.branch_id WHERE md5(c.customer_id) = ? LIMIT 1",
-    [$cid]
+$cidInt = $db_class->resolveHashedId('customer', 'customer_id', $cid);
+$cust = $cidInt > 0 ? $db_class->fetchOnePrepared(
+    "SELECT c.*, b.name AS branch_name FROM customer c LEFT JOIN branch b ON b.branch_id = c.branch_id WHERE c.customer_id = ? LIMIT 1",
+    [$cidInt]
 ) : null;
 
 $loans = $cust ? $db_class->fetchAllPrepared(

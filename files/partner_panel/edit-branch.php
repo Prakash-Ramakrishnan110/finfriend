@@ -102,19 +102,21 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $t = $date->format('H:i:s A');
         $d = $date->format("Y/m/d");
 
+        $bidInt = $db_class->resolveHashedId('branch', 'branch_id', $bid);
         $db_class->prepareAndExecute(
-            "UPDATE branch SET name = ?, mobileno = ?, address = ?, lat = ?, log = ?, photo = ?, edited_date = ?, edited_time = ?, edited_by = ?, edited_by_id = ? WHERE md5(branch_id) = ?",
-            [$clientname, $mobileno, $address, $lat, $log, $newPhotoPath, $d, $t, $utype, $uid, $bid]
+            "UPDATE branch SET name = ?, mobileno = ?, address = ?, lat = ?, log = ?, photo = ?, edited_date = ?, edited_time = ?, edited_by = ?, edited_by_id = ? WHERE branch_id = ?",
+            [$clientname, $mobileno, $address, $lat, $log, $newPhotoPath, $d, $t, $utype, $uid, $bidInt]
         );
 
         header("Location: branch.php?status=" . urlencode("Branch updated - " . $clientname));
         exit();
     }
 } else {
-    if ($bid !== '') {
+    $bidInt = $db_class->resolveHashedId('branch', 'branch_id', $bid);
+    if ($bidInt > 0) {
         $row = $db_class->fetchOnePrepared(
-            "SELECT branch_id, name, mobileno, address, lat, log, photo, active_sts FROM branch WHERE md5(branch_id) = ? LIMIT 1",
-            [$bid]
+            "SELECT branch_id, name, mobileno, address, lat, log, photo, active_sts FROM branch WHERE branch_id = ? LIMIT 1",
+            [$bidInt]
         );
         if ($row) {
             $clientname = (string)($row['name'] ?? '');
