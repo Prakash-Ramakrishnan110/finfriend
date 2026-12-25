@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'api_client.dart';
+import 'native_launcher_io.dart' if (dart.library.html) 'native_launcher_web.dart';
 
 void main() {
   runApp(const FinFriendApp());
@@ -17,18 +18,6 @@ class DevasenaColors {
   static const warning = Color(0xFFF59E0B);
   static const danger = Color(0xFFDC2626);
   static const blue = Color(0xFF2563EB);
-}
-
-class NativeLauncher {
-  static const _ch = MethodChannel('devasena/launcher');
-  static Future<bool> openUrl(String url) async {
-    try {
-      final res = await _ch.invokeMethod<bool>('openUrl', {'url': url});
-      return res ?? false;
-    } catch (_) {
-      return false;
-    }
-  }
 }
 
 class FinFriendApp extends StatelessWidget {
@@ -64,20 +53,15 @@ class AuthScreen extends StatefulWidget {
 class _AuthScreenState extends State<AuthScreen> {
   final _mobileCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
-  final _urlCtrl = TextEditingController(text: ApiClient.baseUrl);
   bool _obscure = true;
   bool _loading = false;
-  bool _showServer = false;
   String? _error;
-
-  static const String _defaultWhatsapp = '917418132954';
 
   Future<void> _submit() async {
     setState(() {
       _error = null;
       _loading = true;
     });
-    ApiClient.baseUrl = _urlCtrl.text.trim();
     try {
       final mobile = _mobileCtrl.text.trim();
       final password = _passCtrl.text;
@@ -105,16 +89,6 @@ class _AuthScreenState extends State<AuthScreen> {
       setState(() => _error = 'Network error: $e');
     } finally {
       if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _openWhatsappSignup() async {
-    final msg = Uri.encodeComponent('Hi Devasena team, I am a new customer and would like to request a Customer Passbook account.');
-    final ok = await NativeLauncher.openUrl('https://wa.me/$_defaultWhatsapp?text=$msg');
-    if (!ok && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please contact +91 74181 32954 on WhatsApp to register.')),
-      );
     }
   }
 
@@ -250,27 +224,6 @@ class _AuthScreenState extends State<AuthScreen> {
                         ),
                       ],
                     ),
-                    InkWell(
-                      onTap: () => setState(() => _showServer = !_showServer),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text('Server Settings', style: TextStyle(fontSize: 11, color: DevasenaColors.muted)),
-                          Icon(_showServer ? Icons.expand_less : Icons.expand_more, size: 16, color: DevasenaColors.muted),
-                        ],
-                      ),
-                    ),
-                    if (_showServer) ...[
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: _urlCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'API Base URL',
-                          border: OutlineInputBorder(),
-                          isDense: true,
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               ),
@@ -1142,6 +1095,8 @@ class _AccountRequestScreenState extends State<AccountRequestScreen> {
   final _mobileCtrl = TextEditingController();
   final _waCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
+  final _aadharCtrl = TextEditingController();
+  final _panCtrl = TextEditingController();
   final _addrCtrl = TextEditingController();
   final _pinCtrl = TextEditingController();
   final _workCtrl = TextEditingController();
@@ -1159,12 +1114,14 @@ class _AccountRequestScreenState extends State<AccountRequestScreen> {
     });
     final name = _nameCtrl.text.trim();
     final mobile = _mobileCtrl.text.trim();
+    final aadhar = _aadharCtrl.text.trim();
+    final pan = _panCtrl.text.trim().toUpperCase();
     final addr = _addrCtrl.text.trim();
     final pin = _pinCtrl.text.trim();
 
-    if (name.isEmpty || mobile.length != 10 || addr.isEmpty || pin.length != 6) {
+    if (name.isEmpty || mobile.length != 10 || aadhar.length != 12 || addr.isEmpty || pin.length != 6) {
       setState(() {
-        _error = 'Please fill Full Name, 10-digit Mobile, Address, and 6-digit PIN Code.';
+        _error = 'Please fill Full Name, 10-digit Mobile, 12-digit Aadhaar, Address, and 6-digit PIN Code.';
         _loading = false;
       });
       return;
@@ -1176,6 +1133,8 @@ class _AccountRequestScreenState extends State<AccountRequestScreen> {
         'mobileno': mobile,
         'whatsapp_no': _waCtrl.text.trim(),
         'email_id': _emailCtrl.text.trim(),
+        'aadhar_no': aadhar,
+        'pan_no': pan,
         'address': addr,
         'pincode': pin,
         'work': _workCtrl.text.trim(),
@@ -1197,6 +1156,8 @@ class _AccountRequestScreenState extends State<AccountRequestScreen> {
       'New Account Request #REQ-$_requestId\n'
       'Name: ${_nameCtrl.text.trim()}\n'
       'Mobile: ${_mobileCtrl.text.trim()}\n'
+      'Aadhaar: ${_aadharCtrl.text.trim()}\n'
+      'PAN: ${_panCtrl.text.trim().isEmpty ? 'Not provided' : _panCtrl.text.trim().toUpperCase()}\n'
       'Address: ${_addrCtrl.text.trim()}, PIN: ${_pinCtrl.text.trim()}\n'
       'Occupation: ${_workCtrl.text.trim()}',
     );
@@ -1281,6 +1242,10 @@ class _AccountRequestScreenState extends State<AccountRequestScreen> {
                         TextField(controller: _waCtrl, keyboardType: TextInputType.phone, maxLength: 10, decoration: const InputDecoration(labelText: 'WhatsApp Number (Optional)', counterText: '', border: OutlineInputBorder(), isDense: true)),
                         const SizedBox(height: 10),
                         TextField(controller: _emailCtrl, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email Address (Optional)', border: OutlineInputBorder(), isDense: true)),
+                        const SizedBox(height: 10),
+                        TextField(controller: _aadharCtrl, keyboardType: TextInputType.number, maxLength: 12, decoration: const InputDecoration(labelText: 'Aadhaar Number (12 digits) *', counterText: '', border: OutlineInputBorder(), isDense: true)),
+                        const SizedBox(height: 10),
+                        TextField(controller: _panCtrl, textCapitalization: TextCapitalization.characters, maxLength: 10, decoration: const InputDecoration(labelText: 'PAN Number (Optional)', counterText: '', border: OutlineInputBorder(), isDense: true)),
                         const SizedBox(height: 10),
                         TextField(controller: _addrCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Full Address *', border: OutlineInputBorder(), isDense: true)),
                         const SizedBox(height: 10),

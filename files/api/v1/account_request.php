@@ -12,6 +12,8 @@ $db_class->prepareAndExecute(
         mobileno VARCHAR(20) NOT NULL,
         whatsapp_no VARCHAR(20) NOT NULL DEFAULT '',
         email_id VARCHAR(150) NOT NULL DEFAULT '',
+        aadhar_no VARCHAR(20) NOT NULL DEFAULT '',
+        pan_no VARCHAR(20) NOT NULL DEFAULT '',
         address TEXT NOT NULL,
         pincode VARCHAR(10) NOT NULL,
         work VARCHAR(120) NOT NULL DEFAULT '',
@@ -20,23 +22,34 @@ $db_class->prepareAndExecute(
     )"
 );
 
+try {
+    $db_class->prepareAndExecute("ALTER TABLE account_requests ADD COLUMN aadhar_no VARCHAR(20) NOT NULL DEFAULT '' AFTER email_id");
+} catch (Throwable $e) {
+}
+try {
+    $db_class->prepareAndExecute("ALTER TABLE account_requests ADD COLUMN pan_no VARCHAR(20) NOT NULL DEFAULT '' AFTER aadhar_no");
+} catch (Throwable $e) {
+}
+
 $in = ff_json_input();
 $name = trim((string)($in['name'] ?? ''));
 $mobile = preg_replace('/\D+/', '', (string)($in['mobileno'] ?? ''));
 $whatsapp = preg_replace('/\D+/', '', (string)($in['whatsapp_no'] ?? ''));
 $email = trim((string)($in['email_id'] ?? ''));
+$aadhar = preg_replace('/\D+/', '', (string)($in['aadhar_no'] ?? ''));
+$pan = strtoupper(trim((string)($in['pan_no'] ?? '')));
 $address = trim((string)($in['address'] ?? ''));
 $pincode = preg_replace('/\D+/', '', (string)($in['pincode'] ?? ''));
 $work = trim((string)($in['work'] ?? ''));
 
-if ($name === '' || strlen($mobile) !== 10 || $address === '' || strlen($pincode) !== 6) {
-    ff_json_out(['ok' => false, 'error' => 'Please enter Full Name, 10-digit Mobile, Address, and 6-digit PIN Code.'], 422);
+if ($name === '' || strlen($mobile) !== 10 || strlen($aadhar) !== 12 || $address === '' || strlen($pincode) !== 6) {
+    ff_json_out(['ok' => false, 'error' => 'Please enter Full Name, 10-digit Mobile, 12-digit Aadhaar Number, Address, and 6-digit PIN Code.'], 422);
 }
 
 $db_class->prepareAndExecute(
-    "INSERT INTO account_requests (name, mobileno, whatsapp_no, email_id, address, pincode, work, status)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')",
-    [$name, $mobile, $whatsapp !== '' ? $whatsapp : $mobile, $email, $address, $pincode, $work]
+    "INSERT INTO account_requests (name, mobileno, whatsapp_no, email_id, aadhar_no, pan_no, address, pincode, work, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')",
+    [$name, $mobile, $whatsapp !== '' ? $whatsapp : $mobile, $email, $aadhar, $pan, $address, $pincode, $work]
 );
 
 $reqId = (int)$db_class->getPdo()->lastInsertId();
