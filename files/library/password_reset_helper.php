@@ -4,6 +4,7 @@
  */
 
 require_once __DIR__ . '/audit_helper.php';
+require_once __DIR__ . '/ui_components.php';
 
 function ff_ensure_password_resets_table(DatabaseClass $db): void
 {
@@ -73,13 +74,18 @@ function ff_consume_password_reset(
 
     $userId = (int)$row['user_id'];
     $hash = DatabaseClass::hashPassword($newPassword);
+    $username = '';
 
     if ($targetType === 'agent') {
+        $uRow = $db->fetchOnePrepared("SELECT username FROM agent WHERE agent_id = ? LIMIT 1", [$userId]);
+        $username = (string)($uRow['username'] ?? '');
         $db->prepareAndExecute(
             "UPDATE agent SET password = ?, original_password = '' WHERE agent_id = ?",
             [$hash, $userId]
         );
     } elseif ($targetType === 'partner') {
+        $uRow = $db->fetchOnePrepared("SELECT login_username FROM partner WHERE partner_id = ? LIMIT 1", [$userId]);
+        $username = (string)($uRow['login_username'] ?? '');
         $db->prepareAndExecute(
             "UPDATE partner SET login_password = ?, original_password = '' WHERE partner_id = ?",
             [$hash, $userId]
@@ -91,7 +97,7 @@ function ff_consume_password_reset(
     $db->prepareAndExecute("UPDATE password_resets SET used_at = ? WHERE id = ?", [$now, (int)$row['id']]);
     ff_audit_log($db, $targetType, $userId, 'password_reset_completed', $targetType, $userId, []);
 
-    return ['ok' => true];
+    return ['ok' => true, 'username' => $username];
 }
 
 function ff_render_reset_password_page(string $role, DatabaseClass $db): void
@@ -99,7 +105,9 @@ function ff_render_reset_password_page(string $role, DatabaseClass $db): void
     $token = trim((string)($_REQUEST['token'] ?? ''));
     $err = '';
     $done = false;
+    $doneUsername = '';
     $label = ($role === 'partner') ? 'Partner Portal' : 'Agent App';
+    $dateStr = date('d M Y, h:i A');
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $pwd = (string)($_POST['password'] ?? '');
@@ -112,6 +120,7 @@ function ff_render_reset_password_page(string $role, DatabaseClass $db): void
             $res = ff_consume_password_reset($db, $role, $token, $pwd);
             if ($res['ok']) {
                 $done = true;
+                $doneUsername = (string)($res['username'] ?? '');
             } else {
                 $err = (string)$res['error'];
             }
@@ -126,45 +135,86 @@ function ff_render_reset_password_page(string $role, DatabaseClass $db): void
       <title>Reset Password — Devasena <?= htmlspecialchars($label) ?></title>
       <link rel="shortcut icon" type="image/x-icon" href="../assets/images/brand/finfriend-icon.png">
       <link rel="stylesheet" href="../assets/css/finfriend-ui.css">
+      <style>
+        .ff-auth-page { min-height: 100vh; display: flex; flex-direction: column; background: url('../assets/images/brand/auth-bg.jpg') center/cover no-repeat fixed #111111; }
+        .ff-auth-top { background: var(--ff-white); border-bottom: 1px solid var(--ff-border); padding: 12px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+        .ff-auth-wrap { flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
+        .ff-auth-card { width: 100%; max-width: 420px; background: var(--ff-white); border: 1px solid var(--ff-border); border-top: 4px solid var(--ff-brand); border-radius: 16px; padding: 28px 24px; box-shadow: 0 10px 30px rgba(17,17,17,0.06); }
+        .ff-field { margin-bottom: 16px; }
+        .ff-field label { display: block; font-size: 13px; font-weight: 600; color: var(--ff-black); margin-bottom: 6px; }
+        .ff-input-wrap { position: relative; display: flex; align-items: center; }
+        .ff-input { width: 100%; min-height: 44px; padding: 10px 40px 10px 38px; border: 1px solid var(--ff-border); border-radius: 10px; font-size: 15px; background: var(--ff-white); color: var(--ff-black); }
+        .ff-input:focus { outline: none; border-color: var(--ff-black); }
+        .ff-eye-btn { position: absolute; right: 8px; background: transparent; border: 0; color: var(--ff-muted); cursor: pointer; padding: 6px; display: inline-flex; align-items: center; }
+      </style>
     </head>
-    <body style="min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px 16px; background:url('../assets/images/brand/auth-bg.jpg') center/cover no-repeat fixed #111111;">
-      <div style="width:100%; max-width:420px; background:#fff; border-radius:16px; border-top:4px solid var(--ff-brand); padding:28px 24px; box-shadow:0 16px 40px rgba(0,0,0,0.28);">
-        <div style="display:flex; align-items:center; gap:10px; margin-bottom:16px;">
-          <img src="../assets/images/brand/finfriend-icon.png" alt="Devasena" style="width:36px; height:36px; object-fit:contain;">
+    <body class="ff-auth-page">
+      <header class="ff-auth-top">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <img src="../assets/images/brand/finfriend-icon.png" alt="Devasena" style="width:32px; height:32px; object-fit:contain;">
           <div>
-            <div style="font-weight:800; font-size:18px; color:var(--ff-black);">Set New Password</div>
-            <div style="font-size:12px; color:var(--ff-muted);">Devasena <?= htmlspecialchars($label) ?></div>
+            <div class="ff-brand-wordmark" style="font-size:18px;">Devasena</div>
+            <div class="ff-brand-sub">Micro-Lending Platform</div>
           </div>
         </div>
+        <span class="ff-header-clock ff-hide-mobile"><?= ff_svg_icon('cal') ?> <span class="ff-clock-text"><?= htmlspecialchars($dateStr) ?></span></span>
+      </header>
 
-        <?php if ($done): ?>
-          <div class="ff-state ff-state-success" style="margin-bottom:16px;">
-            Your password has been updated. You can now sign in with your new password.
+      <main class="ff-auth-wrap">
+        <div class="ff-auth-card">
+          <div style="display:flex; align-items:center; gap:12px; margin-bottom:20px;">
+            <img src="../assets/images/brand/finfriend-icon.png" alt="Devasena" style="width:40px; height:40px; object-fit:contain;">
+            <div>
+              <h1 style="margin:0; font-size:20px; font-weight:800; color:var(--ff-black);">Set New Password</h1>
+              <div style="font-size:13px; color:var(--ff-muted);">Devasena <?= htmlspecialchars($label) ?></div>
+            </div>
           </div>
-          <a href="index.php" class="ff-btn ff-btn-brand ff-btn-block">Go to Sign In</a>
-        <?php elseif ($token === ''): ?>
-          <div class="ff-state ff-state-danger" style="margin-bottom:16px;">
-            Invalid or missing reset link. Please ask your Admin for a new reset link.
-          </div>
-          <a href="index.php" class="ff-btn ff-btn-outline ff-btn-block">Back to Sign In</a>
-        <?php else: ?>
-          <?php if ($err !== ''): ?>
-            <div class="ff-state ff-state-danger" style="margin-bottom:14px;"><?= htmlspecialchars($err) ?></div>
+
+          <?php if ($done): ?>
+            <div class="ff-state ff-state-success" style="margin-bottom:16px;">
+              Password updated!<?php if ($doneUsername !== ''): ?> Sign in with username <strong><?= htmlspecialchars($doneUsername) ?></strong> or your mobile number.<?php endif; ?>
+            </div>
+            <a href="index.php" class="ff-btn ff-btn-brand ff-btn-block">Go to Sign In</a>
+          <?php elseif ($token === ''): ?>
+            <div class="ff-state ff-state-error" style="margin-bottom:16px;">
+              Invalid or missing reset link. Please ask your Admin for a new reset link.
+            </div>
+            <a href="index.php" class="ff-btn ff-btn-outline ff-btn-block">Back to Sign In</a>
+          <?php else: ?>
+            <?php if ($err !== ''): ?>
+              <div class="ff-state ff-state-error" style="margin-bottom:16px;"><?= htmlspecialchars($err) ?></div>
+            <?php endif; ?>
+            <form method="post" action="">
+              <input type="hidden" name="token" value="<?= htmlspecialchars($token) ?>">
+              <div class="ff-field">
+                <label for="ffNewPwd">New Password (min 8 chars)</label>
+                <div class="ff-input-wrap">
+                  <span style="position:absolute; left:12px; color:var(--ff-muted); display:inline-flex; pointer-events:none;"><?= ff_svg_icon('lock') ?></span>
+                  <input id="ffNewPwd" name="password" type="password" class="ff-input" minlength="8" placeholder="Enter new password" required>
+                  <button type="button" class="ff-eye-btn" aria-label="Show or hide password" onclick="var p=document.getElementById('ffNewPwd');p.type=p.type==='password'?'text':'password';">
+                    <?= ff_svg_icon('eye') ?>
+                  </button>
+                </div>
+              </div>
+              <div class="ff-field">
+                <label for="ffConfirmPwd">Confirm Password</label>
+                <div class="ff-input-wrap">
+                  <span style="position:absolute; left:12px; color:var(--ff-muted); display:inline-flex; pointer-events:none;"><?= ff_svg_icon('lock') ?></span>
+                  <input id="ffConfirmPwd" name="confirm_password" type="password" class="ff-input" minlength="8" placeholder="Re-enter new password" required>
+                  <button type="button" class="ff-eye-btn" aria-label="Show or hide password" onclick="var p=document.getElementById('ffConfirmPwd');p.type=p.type==='password'?'text':'password';">
+                    <?= ff_svg_icon('eye') ?>
+                  </button>
+                </div>
+              </div>
+              <button type="submit" class="ff-btn ff-btn-brand ff-btn-block">Save New Password</button>
+            </form>
           <?php endif; ?>
-          <form method="post" action="">
-            <input type="hidden" name="token" value="<?= htmlspecialchars($token) ?>">
-            <div style="margin-bottom:14px;">
-              <label style="display:block; font-size:13px; font-weight:600; margin-bottom:6px;">New Password (min 8 chars)</label>
-              <input type="password" name="password" required minlength="8" class="form-control" placeholder="Enter new password">
-            </div>
-            <div style="margin-bottom:18px;">
-              <label style="display:block; font-size:13px; font-weight:600; margin-bottom:6px;">Confirm Password</label>
-              <input type="password" name="confirm_password" required minlength="8" class="form-control" placeholder="Re-enter new password">
-            </div>
-            <button type="submit" class="ff-btn ff-btn-brand ff-btn-block">Save New Password</button>
-          </form>
-        <?php endif; ?>
-      </div>
+        </div>
+      </main>
+
+      <footer style="text-align:center; padding:14px; font-size:12px; color:var(--ff-muted);">
+        &copy; <?= date('Y') ?> devasena.fusionengine.in &middot; Fusion Engine Technology. All rights reserved.
+      </footer>
     </body>
     </html>
     <?php
