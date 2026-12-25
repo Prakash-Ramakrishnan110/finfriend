@@ -5,11 +5,13 @@ $statusMsg = '';
 $alertType = 'success';
 
 if (isset($_GET['delete']) && $_GET['delete'] !== '') {
-    $db_class->prepareAndExecute("UPDATE branch SET active_sts = 'N' WHERE md5(branch_id) = ?", [(string)$_GET['delete']]);
+    $bidInt = $db_class->resolveHashedId('branch', 'branch_id', (string)$_GET['delete']);
+    if ($bidInt > 0) $db_class->prepareAndExecute("UPDATE branch SET active_sts = 'N' WHERE branch_id = ?", [$bidInt]);
     $statusMsg = "Branch deactivated.";
     $alertType = 'error';
 } elseif (isset($_GET['act']) && $_GET['act'] !== '') {
-    $db_class->prepareAndExecute("UPDATE branch SET active_sts = 'Y' WHERE md5(branch_id) = ?", [(string)$_GET['act']]);
+    $bidInt = $db_class->resolveHashedId('branch', 'branch_id', (string)$_GET['act']);
+    if ($bidInt > 0) $db_class->prepareAndExecute("UPDATE branch SET active_sts = 'Y' WHERE branch_id = ?", [$bidInt]);
     $statusMsg = "Branch activated.";
 } elseif (isset($_GET['status']) && $_GET['status'] !== '') {
     $statusMsg = (string)$_GET['status'];

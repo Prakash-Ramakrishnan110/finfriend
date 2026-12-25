@@ -20,11 +20,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reset_partner_id'])) 
 }
 
 if (isset($_GET['delete']) && $_GET['delete'] !== '') {
-    $db_class->prepareAndExecute("UPDATE partner SET active_sts = 'N' WHERE md5(partner_id) = ?", [(string)$_GET['delete']]);
+    $pidInt = $db_class->resolveHashedId('partner', 'partner_id', (string)$_GET['delete']);
+    if ($pidInt > 0) $db_class->prepareAndExecute("UPDATE partner SET active_sts = 'N' WHERE partner_id = ?", [$pidInt]);
     $statusMsg = "Partner deactivated.";
     $alertType = 'error';
 } elseif (isset($_GET['act']) && $_GET['act'] !== '') {
-    $db_class->prepareAndExecute("UPDATE partner SET active_sts = 'Y' WHERE md5(partner_id) = ?", [(string)$_GET['act']]);
+    $pidInt = $db_class->resolveHashedId('partner', 'partner_id', (string)$_GET['act']);
+    if ($pidInt > 0) $db_class->prepareAndExecute("UPDATE partner SET active_sts = 'Y' WHERE partner_id = ?", [$pidInt]);
     $statusMsg = "Partner activated.";
 } elseif (isset($_GET['status']) && $_GET['status'] !== '') {
     $statusMsg = (string)$_GET['status'];

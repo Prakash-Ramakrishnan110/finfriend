@@ -14,6 +14,9 @@ $cidHash = trim((string)($_GET['id'] ?? ''));
 $rawId = (int)($_GET['collection_id'] ?? 0);
 
 $row = null;
+if ($rawId <= 0 && $cidHash !== '') {
+    $rawId = $db->resolveHashedId('loan_collection', 'loan_collection_id', $cidHash);
+}
 if ($rawId > 0) {
     $row = $db->fetchOnePrepared(
         "SELECT lc.*, c.name AS customer_name, c.mobileno AS customer_mobile, c.address AS customer_address, b.name AS branch_name
@@ -22,15 +25,6 @@ if ($rawId > 0) {
          LEFT JOIN branch b ON b.branch_id = lc.branch_id
          WHERE lc.loan_collection_id = ? LIMIT 1",
         [$rawId]
-    );
-} elseif ($cidHash !== '') {
-    $row = $db->fetchOnePrepared(
-        "SELECT lc.*, c.name AS customer_name, c.mobileno AS customer_mobile, c.address AS customer_address, b.name AS branch_name
-         FROM loan_collection lc
-         LEFT JOIN customer c ON c.customer_id = lc.customer_id
-         LEFT JOIN branch b ON b.branch_id = lc.branch_id
-         WHERE md5(lc.loan_collection_id) = ? LIMIT 1",
-        [$cidHash]
     );
 }
 ?>

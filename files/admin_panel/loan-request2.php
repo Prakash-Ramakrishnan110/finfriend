@@ -2,14 +2,15 @@
 include("admin-session-header.php");
 
 $lrid = (string)($_REQUEST['lrid'] ?? '');
-$req = $lrid !== ''
+$lridInt = $db_class->resolveHashedId('loan_request', 'loan_request_id', $lrid);
+$req = $lridInt > 0
     ? $db_class->fetchOnePrepared(
         "SELECT lr.*, c.name AS customer_name, c.mobileno, c.aadhar_card_no, c.pan_card_no, l.amount
          FROM loan_request lr
          LEFT JOIN customer c ON c.customer_id = lr.customer_id
          LEFT JOIN loan l ON l.loan_id = lr.loan_id
-         WHERE md5(lr.loan_request_id) = ? LIMIT 1",
-        [$lrid]
+         WHERE lr.loan_request_id = ? LIMIT 1",
+        [$lridInt]
     )
     : null;
 ?>

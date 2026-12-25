@@ -2,45 +2,46 @@
 include("admin-session-header.php");
 
 $aid = trim((string)($_REQUEST["aid"] ?? ''));
+$aidInt = $db_class->resolveHashedId('agent', 'agent_id', $aid);
 
-$agentRow = $aid !== '' ? $db_class->fetchOnePrepared(
-    "SELECT agent_id, name, mobileno FROM agent WHERE md5(agent_id) = ? LIMIT 1",
-    [$aid]
+$agentRow = $aidInt > 0 ? $db_class->fetchOnePrepared(
+    "SELECT agent_id, name, mobileno FROM agent WHERE agent_id = ? LIMIT 1",
+    [$aidInt]
 ) : null;
 
 $agentName = $agentRow ? (string)$agentRow['name'] : 'Agent';
 $agentMobile = $agentRow ? (string)$agentRow['mobileno'] : '';
 
-$totals = $aid !== '' ? $db_class->fetchOnePrepared(
+$totals = $aidInt > 0 ? $db_class->fetchOnePrepared(
     "SELECT
         COALESCE(SUM(CASE WHEN loan_payment_type = 'gpay' THEN total_amount ELSE 0 END), 0) AS gpay_total,
         COALESCE(SUM(CASE WHEN loan_payment_type = 'cash' THEN total_amount ELSE 0 END), 0) AS cash_total,
         COALESCE(SUM(total_amount), 0) AS grand_total
      FROM loan_collection
-     WHERE collection_status = 'paid' AND md5(loan_paid_by_id) = ? AND loan_paid_by = 'agent'",
-    [$aid]
+     WHERE collection_status = 'paid' AND loan_paid_by_id = ? AND loan_paid_by = 'agent'",
+    [$aidInt]
 ) : null;
 
 $gpayTotal = (float)($totals['gpay_total'] ?? 0);
 $cashTotal = (float)($totals['cash_total'] ?? 0);
 $grandTotal = (float)($totals['grand_total'] ?? 0);
 
-$gpayRows = $aid !== '' ? $db_class->fetchAllPrepared(
+$gpayRows = $aidInt > 0 ? $db_class->fetchAllPrepared(
     "SELECT lc.loan_paid_date, lc.loan_paid_time, lc.total_amount, lc.transaction_id, c.name AS customer_name
      FROM loan_collection lc
      LEFT JOIN customer c ON c.customer_id = lc.customer_id
-     WHERE lc.collection_status = 'paid' AND lc.loan_payment_type = 'gpay' AND md5(lc.loan_paid_by_id) = ?
+     WHERE lc.collection_status = 'paid' AND lc.loan_payment_type = 'gpay' AND lc.loan_paid_by_id = ?
      ORDER BY lc.loan_collection_id DESC",
-    [$aid]
+    [$aidInt]
 ) : [];
 
-$cashRows = $aid !== '' ? $db_class->fetchAllPrepared(
+$cashRows = $aidInt > 0 ? $db_class->fetchAllPrepared(
     "SELECT lc.loan_paid_date, lc.loan_paid_time, lc.total_amount, c.name AS customer_name
      FROM loan_collection lc
      LEFT JOIN customer c ON c.customer_id = lc.customer_id
-     WHERE lc.collection_status = 'paid' AND lc.loan_payment_type = 'cash' AND md5(lc.loan_paid_by_id) = ?
+     WHERE lc.collection_status = 'paid' AND lc.loan_payment_type = 'cash' AND lc.loan_paid_by_id = ?
      ORDER BY lc.loan_collection_id DESC",
-    [$aid]
+    [$aidInt]
 ) : [];
 ?>
 <!doctype html>

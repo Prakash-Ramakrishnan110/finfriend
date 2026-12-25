@@ -115,6 +115,24 @@ public static function hashPassword(string $plain): string
 	return password_hash($plain, PASSWORD_DEFAULT);
 }
 
+public function resolveHashedId(string $table, string $pkCol, string $hashOrId): int
+{
+	$hashOrId = trim($hashOrId);
+	if ($hashOrId === '') {
+		return 0;
+	}
+	if (ctype_digit($hashOrId)) {
+		return (int)$hashOrId;
+	}
+	$rows = $this->fetchAllPrepared("SELECT `{$pkCol}` FROM `{$table}`");
+	foreach ($rows as $r) {
+		if (md5((string)$r[$pkCol]) === $hashOrId) {
+			return (int)$r[$pkCol];
+		}
+	}
+	return 0;
+}
+
 //Start -- For multi rows fetch 
 function fetchdata_array($input_query)
 {

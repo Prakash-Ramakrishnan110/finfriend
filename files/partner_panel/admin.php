@@ -5,11 +5,13 @@ $statusMsg = '';
 $alertType = 'success';
 
 if (isset($_GET['delete']) && $_GET['delete'] !== '') {
-    $db_class->prepareAndExecute("UPDATE admin SET users_active_sts = 'N' WHERE md5(admin_id) = ?", [(string)$_GET['delete']]);
+    $adInt = $db_class->resolveHashedId('admin', 'admin_id', (string)$_GET['delete']);
+    if ($adInt > 0) $db_class->prepareAndExecute("UPDATE admin SET users_active_sts = 'N' WHERE admin_id = ?", [$adInt]);
     $statusMsg = "Admin user deactivated.";
     $alertType = 'error';
 } elseif (isset($_GET['act']) && $_GET['act'] !== '') {
-    $db_class->prepareAndExecute("UPDATE admin SET users_active_sts = 'Y' WHERE md5(admin_id) = ?", [(string)$_GET['act']]);
+    $adInt = $db_class->resolveHashedId('admin', 'admin_id', (string)$_GET['act']);
+    if ($adInt > 0) $db_class->prepareAndExecute("UPDATE admin SET users_active_sts = 'Y' WHERE admin_id = ?", [$adInt]);
     $statusMsg = "Admin user activated.";
 } elseif (isset($_GET['status']) && $_GET['status'] !== '') {
     $statusMsg = (string)$_GET['status'];

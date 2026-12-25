@@ -2,14 +2,8 @@
 include("admin-session-header.php");
 
 $cidParam = (string)($_REQUEST['cid'] ?? $_REQUEST['customer_id'] ?? '');
-$customer = null;
-if ($cidParam !== '') {
-    if (ctype_digit($cidParam)) {
-        $customer = $db_class->fetchOnePrepared("SELECT * FROM customer WHERE customer_id = ? LIMIT 1", [(int)$cidParam]);
-    } else {
-        $customer = $db_class->fetchOnePrepared("SELECT * FROM customer WHERE md5(customer_id) = ? LIMIT 1", [$cidParam]);
-    }
-}
+$cidInt = $db_class->resolveHashedId('customer', 'customer_id', $cidParam);
+$customer = $cidInt > 0 ? $db_class->fetchOnePrepared("SELECT * FROM customer WHERE customer_id = ? LIMIT 1", [$cidInt]) : null;
 
 $loans = [];
 if ($customer !== null) {
