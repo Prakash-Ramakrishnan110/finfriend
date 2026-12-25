@@ -198,7 +198,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'Submit your details and our branch team will call you to complete KYC and activate your passbook.',
+                      'Submit your details and our branch team will call you to complete verification and activate your passbook.',
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 11, color: DevasenaColors.muted),
                     ),
@@ -410,8 +410,8 @@ class _PassbookShellState extends State<PassbookShell> {
   @override
   Widget build(BuildContext context) {
     final titles = _isTa
-        ? ['தேவசேனா', 'கடன்', 'பணம் செலுத்து', 'ரசீதுகள்', 'மேலும்']
-        : ['Devasena', 'Loan', 'Pay', 'Receipts', 'More'];
+        ? ['தேவசேனா', 'கணக்கு', 'பணம் செலுத்து', 'ரசீதுகள்', 'மேலும்']
+        : ['Devasena', 'Account', 'Pay', 'Receipts', 'More'];
     return Scaffold(
       appBar: AppBar(
         title: Row(
@@ -463,7 +463,7 @@ class _PassbookShellState extends State<PassbookShell> {
         onTap: (i) => setState(() => _tab = i),
         items: [
           BottomNavigationBarItem(icon: const Icon(Icons.home_outlined), label: _isTa ? 'முகப்பு' : 'Home'),
-          BottomNavigationBarItem(icon: const Icon(Icons.account_balance_wallet_outlined), label: _isTa ? 'கடன்' : 'Loan'),
+          BottomNavigationBarItem(icon: const Icon(Icons.account_balance_wallet_outlined), label: _isTa ? 'கணக்கு' : 'Account'),
           BottomNavigationBarItem(icon: const Icon(Icons.qr_code_2), label: _isTa ? 'செலுத்து' : 'Pay'),
           BottomNavigationBarItem(icon: const Icon(Icons.receipt_long_outlined), label: _isTa ? 'ரசீதுகள்' : 'Receipts'),
           BottomNavigationBarItem(icon: const Icon(Icons.menu), label: _isTa ? 'மேலும்' : 'More'),
@@ -687,7 +687,7 @@ class _PassbookShellState extends State<PassbookShell> {
     final st = (_data['status'] ?? 'new').toString();
     final steps = [
       {'key': 'request', 'label': _isTa ? 'கோரிக்கை' : 'Request'},
-      {'key': 'kyc', 'label': 'KYC'},
+      {'key': 'kyc', 'label': 'Verified'},
       {'key': 'approved', 'label': _isTa ? 'ஒப்புதல்' : 'Approved'},
       {'key': 'active', 'label': _isTa ? 'செயலில்' : 'Active'},
       {'key': 'closed', 'label': _isTa ? 'முடிந்தது' : 'Closed'},
@@ -722,7 +722,7 @@ class _PassbookShellState extends State<PassbookShell> {
                 style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
               ),
               Text(
-                isRejected ? 'KYC Attention Needed' : steps[activeStep]['label']!,
+                isRejected ? 'Verification Attention Needed' : steps[activeStep]['label']!,
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
@@ -795,17 +795,17 @@ class _PassbookShellState extends State<PassbookShell> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(_isTa ? 'கடன் விவரம்' : 'Loan Status & Schedule', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                Text(_isTa ? 'கணக்கு விவரம்' : 'Account Status & Schedule', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                 const Divider(height: 18),
                 _summaryRow('Status', status.replaceAll('_', ' ').toUpperCase()),
                 const SizedBox(height: 8),
-                _summaryRow('Disbursed Amount', '₹${((loan?['disbursed_amount'] ?? 0) as num).toStringAsFixed(0)}'),
+                _summaryRow('Account Amount', '₹${((loan?['disbursed_amount'] ?? 0) as num).toStringAsFixed(0)}'),
                 const SizedBox(height: 8),
                 _summaryRow('Paid', '₹${paid.toStringAsFixed(0)}'),
                 const SizedBox(height: 8),
                 _summaryRow('Remaining Balance', '₹${balance.toStringAsFixed(0)}'),
                 const SizedBox(height: 8),
-                _summaryRow('Overdue Fine', '₹${fine.toStringAsFixed(0)}'),
+                _summaryRow('Late Fee', '₹${fine.toStringAsFixed(0)}'),
                 if (loan != null && loan['next_due_date'] != null) ...[
                   const SizedBox(height: 8),
                   _summaryRow('Next Due Date', loan['next_due_date'].toString()),
@@ -824,7 +824,7 @@ class _PassbookShellState extends State<PassbookShell> {
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: DevasenaColors.border),
               ),
-              child: const Text('No active loan schedule yet.', style: TextStyle(color: DevasenaColors.muted)),
+              child: const Text('No active payment schedule yet.', style: TextStyle(color: DevasenaColors.muted)),
             )
           else
             ..._schedule.asMap().entries.map((entry) {
@@ -837,7 +837,7 @@ class _PassbookShellState extends State<PassbookShell> {
                 child: ListTile(
                   title: Text('Installment #$idx • ${s['due_date']}', style: const TextStyle(fontWeight: FontWeight.w700)),
                   subtitle: Text(
-                    'Base: ₹${s['amount']}${sFine > 0 ? ' + Fine: ₹${sFine.toStringAsFixed(0)}' : ''} • Total: ₹${s['total']}',
+                    'Base: ₹${s['amount']}${sFine > 0 ? ' + Fee: ₹${sFine.toStringAsFixed(0)}' : ''} • Total: ₹${s['total']}',
                   ),
                   trailing: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -1077,7 +1077,7 @@ class _PassbookShellState extends State<PassbookShell> {
                     builder: (ctx) => AlertDialog(
                       title: const Text('No Dues Certificate'),
                       content: Text(
-                        'This confirms that ${_profile['name'] ?? 'Customer'} (+91 ${_profile['mobileno'] ?? ''}) has cleared all loan installments and applicable fines with Devasena (${_profile['branch_name'] ?? 'Main Branch'}). Current balance: ₹0.00.',
+                        'This confirms that ${_profile['name'] ?? 'Customer'} (+91 ${_profile['mobileno'] ?? ''}) has cleared all scheduled installments and applicable fees with Devasena (${_profile['branch_name'] ?? 'Main Branch'}). Current balance: ₹0.00.',
                       ),
                       actions: [
                         TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
@@ -1199,7 +1199,7 @@ class _PassbookShellState extends State<PassbookShell> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('KYC Status (View Only)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+              const Text('Profile Verification (View Only)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
               const SizedBox(height: 8),
               _summaryRow('Aadhaar', _kycStatusLabel((kyc['aadhaar_status'] ?? 'P').toString())),
               const SizedBox(height: 4),
@@ -1222,7 +1222,7 @@ class _PassbookShellState extends State<PassbookShell> {
               ],
               const SizedBox(height: 8),
               const Text(
-                'KYC uploads are handled at the office. Please contact your branch or assigned agent for any KYC updates.',
+                'Document updates are handled at the office. Please contact your branch or assigned agent for any profile updates.',
                 style: TextStyle(fontSize: 11, color: DevasenaColors.muted),
               ),
             ],
@@ -1485,7 +1485,7 @@ class _AccountRequestScreenState extends State<AccountRequestScreen> {
                         ),
                         const SizedBox(height: 8),
                         const Text(
-                          'Thank you! Our Devasena branch team will call you shortly to complete your KYC verification and share your passbook login details.',
+                          'Thank you! Our Devasena branch team will call you shortly to complete your profile verification and share your passbook login details.',
                           textAlign: TextAlign.center,
                           style: TextStyle(fontSize: 13, color: DevasenaColors.muted, height: 1.5),
                         ),
@@ -1515,7 +1515,7 @@ class _AccountRequestScreenState extends State<AccountRequestScreen> {
                         const Text('Customer Details', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                         const SizedBox(height: 4),
                         const Text(
-                          'Fill in your details below. Our team will call you to complete KYC and activate your account.',
+                          'Fill in your details below. Our team will call you to complete verification and activate your account.',
                           style: TextStyle(fontSize: 12, color: DevasenaColors.muted),
                         ),
                         const SizedBox(height: 16),
