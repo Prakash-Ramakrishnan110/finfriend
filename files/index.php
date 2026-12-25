@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . '/library/ui_components.php';
-$apkAbs = __DIR__ . '/downloads/finfriend-customer.apk';
+$apkAbs = __DIR__ . '/downloads/devasena-passbook.apk';
 $apkExists = file_exists($apkAbs);
 $apkSizeMb = $apkExists ? number_format(filesize($apkAbs) / (1024 * 1024), 1) . ' MB' : '';
 $dateStr = (new DateTime('now', new DateTimeZone('Asia/Kolkata')))->format('d M Y, h:i A');
@@ -166,7 +166,7 @@ $dateStr = (new DateTime('now', new DateTimeZone('Asia/Kolkata')))->format('d M 
             Install Desktop App
           </button>
           <?php if ($apkExists): ?>
-            <a href="downloads/finfriend-customer.apk" download="devasena-customer.apk" class="ff-btn ff-btn-brand ff-btn-sm">
+            <a href="downloads/devasena-passbook.apk?v=1.0.3" download="devasena-passbook.apk" class="ff-btn ff-btn-brand ff-btn-sm">
               <?= ff_svg_icon('download') ?> Download APK
             </a>
           <?php endif; ?>
