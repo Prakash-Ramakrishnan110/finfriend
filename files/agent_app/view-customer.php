@@ -7,6 +7,10 @@ $cust = $cid !== '' ? $db_class->fetchOnePrepared(
     [$cid]
 ) : null;
 
+if ($cust !== null && (int)$cust['agent_id'] !== (int)$uid) {
+    ff_deny_access($db_class, $utype, (int)$uid, 'Customer is not assigned to you.', 'customer', (int)$cust['customer_id']);
+}
+
 $loans = $cust ? $db_class->fetchAllPrepared(
     "SELECT lr.loan_request_id, lr.loan_id, lr.requested_date, lr.request_status, l.amount, l.loan_status
      FROM loan_request lr

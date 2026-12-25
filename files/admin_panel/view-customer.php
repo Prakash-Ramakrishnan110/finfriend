@@ -85,17 +85,17 @@ function ff_view_mask_aadhaar(string $val): string
                   <tbody>
                     <tr>
                       <td data-label="Document"><strong>Aadhaar</strong></td>
-                      <td data-label="Details"><?= htmlspecialchars(ff_view_mask_aadhaar((string)$customer['aadhar_card_no'])) ?></td>
+                      <td data-label="Details"><?= htmlspecialchars(ff_view_mask_aadhaar((string)$customer['aadhar_card_no'])) ?><?php if (!empty($customer['aadhar_card_proof'])): ?> &middot; <a href="../view-file.php?type=uploads&amp;file=<?= urlencode((string)$customer['aadhar_card_proof']) ?>" target="_blank" rel="noopener">View File</a><?php endif; ?></td>
                       <td data-label="Status"><span class="ff-badge <?= $customer['aadhar_card_verification_status'] === 'Y' ? 'ff-badge-success' : ($customer['aadhar_card_verification_status'] === 'R' ? 'ff-badge-danger' : 'ff-badge-warning') ?>"><?= htmlspecialchars((string)($customer['aadhar_card_verification_status'] ?: 'N')) ?></span></td>
                     </tr>
                     <tr>
                       <td data-label="Document"><strong>PAN Card</strong></td>
-                      <td data-label="Details"><?= htmlspecialchars((string)($customer['pan_card_no'] ?: '-')) ?></td>
+                      <td data-label="Details"><?= htmlspecialchars((string)($customer['pan_card_no'] ?: '-')) ?><?php if (!empty($customer['pan_proof'])): ?> &middot; <a href="../view-file.php?type=uploads&amp;file=<?= urlencode((string)$customer['pan_proof']) ?>" target="_blank" rel="noopener">View File</a><?php endif; ?></td>
                       <td data-label="Status"><span class="ff-badge <?= $customer['pan_verification_status'] === 'Y' ? 'ff-badge-success' : ($customer['pan_verification_status'] === 'R' ? 'ff-badge-danger' : 'ff-badge-warning') ?>"><?= htmlspecialchars((string)($customer['pan_verification_status'] ?: 'N')) ?></span></td>
                     </tr>
                     <tr>
                       <td data-label="Document"><strong>Bank Account</strong></td>
-                      <td data-label="Details"><?= htmlspecialchars((string)($customer['bank_name'] ?: '-')) ?> (<?= htmlspecialchars((string)($customer['bank_ac_no'] ?: '-')) ?> / <?= htmlspecialchars((string)($customer['bank_ifsc_code'] ?: '-')) ?>)</td>
+                      <td data-label="Details"><?= htmlspecialchars((string)($customer['bank_name'] ?: '-')) ?> (<?= htmlspecialchars((string)($customer['bank_ac_no'] ?: '-')) ?> / <?= htmlspecialchars((string)($customer['bank_ifsc_code'] ?: '-')) ?>)<?php if (!empty($customer['bank_proof'])): ?> &middot; <a href="../view-file.php?type=uploads&amp;file=<?= urlencode((string)$customer['bank_proof']) ?>" target="_blank" rel="noopener">View File</a><?php endif; ?></td>
                       <td data-label="Status"><span class="ff-badge <?= $customer['bank_verification_status'] === 'Y' ? 'ff-badge-success' : ($customer['bank_verification_status'] === 'R' ? 'ff-badge-danger' : 'ff-badge-warning') ?>"><?= htmlspecialchars((string)($customer['bank_verification_status'] ?: 'N')) ?></span></td>
                     </tr>
                   </tbody>

@@ -54,13 +54,16 @@ if ($action === 'create_razorpay_link') {
     $keySecret = ff_env('RAZORPAY_KEY_SECRET', '');
 
     if ($keyId === '' || $keySecret === '') {
+        if (strtolower(ff_env('APP_ENV', 'production')) !== 'staging') {
+            ff_json_out(['ok' => false, 'error' => 'Online payment gateway is not configured on this server.'], 503);
+        }
         $ref = 'TEST_RZP_' . strtoupper(bin2hex(random_bytes(4)));
         ff_json_out([
             'ok' => true,
             'test_mode' => true,
             'reference_id' => $ref,
             'amount' => $amount,
-            'message' => 'Razorpay is in Test Mode. Add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in Railway for live payments.',
+            'message' => 'Razorpay is in Staging Test Mode.',
         ]);
     }
 
@@ -110,8 +113,8 @@ if ($action === 'create_razorpay_link') {
 }
 
 if ($action === 'confirm_razorpay_test') {
-    if (ff_env('RAZORPAY_KEY_ID', '') !== '') {
-        ff_json_out(['ok' => false, 'error' => 'Test confirmation disabled in live mode.'], 403);
+    if (strtolower(ff_env('APP_ENV', 'production')) !== 'staging') {
+        ff_json_out(['ok' => false, 'error' => 'Test payment confirmation is disabled outside staging.'], 403);
     }
     $ref = trim((string)($in['reference_id'] ?? 'TEST_RZP'));
     $db_class->prepareAndExecute(

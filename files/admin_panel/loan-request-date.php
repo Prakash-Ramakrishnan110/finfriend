@@ -48,10 +48,12 @@
 	<?php
 	if(isset($_REQUEST["delete"]))
 	{
-		$delete = $_REQUEST["delete"];
-				
-		$sql_dlt = "update agent set active_sts='N' where md5(agent_id)='$delete'";
-		$db_class->updatequery($sql_dlt); 	//Update the query using updatequery() function
+		$delete = (string)$_REQUEST["delete"];
+		$ag = $db_class->fetchOnePrepared("SELECT agent_id, branch_id FROM agent WHERE md5(agent_id) = ? LIMIT 1", [$delete]);
+		if ($ag !== null && ($isSuperAdmin || (int)$ag['branch_id'] === $admin_branch_id)) {
+			$db_class->prepareAndExecute("UPDATE agent SET active_sts = 'N' WHERE agent_id = ?", [(int)$ag['agent_id']]);
+			ff_audit_log($db_class, $utype, $uid, 'agent_deactivated', 'agent', (int)$ag['agent_id'], []);
+		}
 	?>	
 	<!--Deactivated Alert Messege Start -->
 	<div class="alert alert-danger" role="alert">
@@ -65,10 +67,12 @@
 	<?php
 	if(isset($_REQUEST["act"]))
 	{
-		$act = $_REQUEST["act"];
-				
-		$sql_dlt = "update agent set active_sts='Y' where md5(agent_id)='$act'";
-		$db_class->updatequery($sql_dlt); 	//Update the query using updatequery() function
+		$act = (string)$_REQUEST["act"];
+		$ag = $db_class->fetchOnePrepared("SELECT agent_id, branch_id FROM agent WHERE md5(agent_id) = ? LIMIT 1", [$act]);
+		if ($ag !== null && ($isSuperAdmin || (int)$ag['branch_id'] === $admin_branch_id)) {
+			$db_class->prepareAndExecute("UPDATE agent SET active_sts = 'Y' WHERE agent_id = ?", [(int)$ag['agent_id']]);
+			ff_audit_log($db_class, $utype, $uid, 'agent_activated', 'agent', (int)$ag['agent_id'], []);
+		}
 	?>	
 	<!--Deactivated Alert Messege Start -->
 	<div class="alert alert-success" role="alert">

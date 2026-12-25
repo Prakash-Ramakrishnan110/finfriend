@@ -2,6 +2,13 @@
 include("admin-session-header.php");
 
 $bid = trim((string)($_REQUEST["bid"] ?? ''));
+$existingBranch = $bid !== '' ? $db_class->fetchOnePrepared(
+    "SELECT branch_id FROM branch WHERE md5(branch_id) = ? AND created_by = 'partner' AND created_by_id = ? LIMIT 1",
+    [$bid, (int)$uid]
+) : null;
+if ($bid !== '' && $existingBranch === null) {
+    ff_deny_access($db_class, $utype, (int)$uid, 'Branch belongs to another partner.', 'branch', null);
+}
 $clientname = '';
 $mobileno = '';
 $address = '';

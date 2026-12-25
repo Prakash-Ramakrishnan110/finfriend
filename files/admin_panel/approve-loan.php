@@ -14,11 +14,15 @@ $d = $date->format('Y/m/d');
 $db_class->beginTransaction();
 try {
     $req = $db_class->fetchOnePrepared(
-        "SELECT loan_id, loan_request_id, customer_id, requested_by, requested_by_id FROM loan_request WHERE md5(loan_request_id) = ? LIMIT 1",
+        "SELECT loan_id, loan_request_id, customer_id, requested_by, requested_by_id, branch_id FROM loan_request WHERE md5(loan_request_id) = ? LIMIT 1",
         [$lrid]
     );
     if ($req === null) {
         throw new RuntimeException('Loan request not found.');
+    }
+    if (!$isSuperAdmin && (int)$req['branch_id'] !== $admin_branch_id) {
+        $db_class->rollBack();
+        ff_deny_access($db_class, $utype, $uid, 'Loan request belongs to another branch.', 'loan_request', (int)$req['loan_request_id']);
     }
 
     $lid = $req['loan_id'];
