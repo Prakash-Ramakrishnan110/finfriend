@@ -2,6 +2,7 @@
 include("admin-session-header.php");
 
 $type = (string)($_GET['type'] ?? 'customers');
+ff_audit_log($db_class, $utype, $uid, 'csv_export', 'export', null, ['type' => $type, 'branch_id' => $isSuperAdmin ? 'all' : $admin_branch_id]);
 
 function ff_csv_safe($val): string
 {
@@ -22,8 +23,8 @@ if ($type === 'outstanding') {
     $rows = $db_class->fetchAllPrepared(
         "SELECT ls.loan_schedule_id, c.name, c.mobileno, ls.loan_due_date, ls.loan_due_amount, ls.loan_payment_status
          FROM loan_schedule ls LEFT JOIN customer c ON c.customer_id = ls.customer_id
-         WHERE ls.branch_id = ? AND ls.loan_payment_status = 'pending' ORDER BY ls.loan_due_date ASC",
-        [$admin_branch_id]
+         WHERE " . ($isSuperAdmin ? "1=1" : "ls.branch_id = ?") . " AND ls.loan_payment_status = 'pending' ORDER BY ls.loan_due_date ASC",
+        $isSuperAdmin ? [] : [$admin_branch_id]
     );
     foreach ($rows as $r) {
         fputcsv($out, array_map('ff_csv_safe', $r));
@@ -33,8 +34,8 @@ if ($type === 'outstanding') {
     $rows = $db_class->fetchAllPrepared(
         "SELECT lc.loan_collection_id, c.name, c.mobileno, lc.loan_paid_date, lc.loan_payment_type, lc.total_amount, lc.collection_status
          FROM loan_collection lc LEFT JOIN customer c ON c.customer_id = lc.customer_id
-         WHERE lc.branch_id = ? ORDER BY lc.loan_collection_id DESC LIMIT 1000",
-        [$admin_branch_id]
+         WHERE " . ($isSuperAdmin ? "1=1" : "lc.branch_id = ?") . " ORDER BY lc.loan_collection_id DESC LIMIT 1000",
+        $isSuperAdmin ? [] : [$admin_branch_id]
     );
     foreach ($rows as $r) {
         fputcsv($out, array_map('ff_csv_safe', $r));
@@ -43,8 +44,8 @@ if ($type === 'outstanding') {
     fputcsv($out, ['Customer ID', 'Name', 'Mobile', 'Email', 'Aadhaar (Masked)', 'PAN']);
     $rows = $db_class->fetchAllPrepared(
         "SELECT customer_id, name, mobileno, email_id, aadhar_card_no, pan_card_no
-         FROM customer WHERE branch_id = ? AND deleted_at IS NULL ORDER BY customer_id DESC",
-        [$admin_branch_id]
+         FROM customer WHERE " . ($isSuperAdmin ? "1=1" : "branch_id = ?") . " AND deleted_at IS NULL ORDER BY customer_id DESC",
+        $isSuperAdmin ? [] : [$admin_branch_id]
     );
     foreach ($rows as $r) {
         $d = preg_replace('/\D+/', '', (string)$r['aadhar_card_no']);

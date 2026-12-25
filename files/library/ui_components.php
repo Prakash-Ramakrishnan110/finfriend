@@ -114,6 +114,9 @@ function ff_render_sidebar(string $role): void
             if (isset($item['group'])): ?>
                 <div class="ff-nav-group"><?= htmlspecialchars($item['group']) ?></div>
             <?php continue; endif;
+            if ($role === 'admin' && empty($GLOBALS['isSuperAdmin']) && in_array($item['href'], ['partner.php', 'admin.php'], true)) {
+                continue;
+            }
             $active = in_array($current, $item['match'], true) ? ' active' : '';
         ?>
             <a class="ff-nav-link<?= $active ?>" href="<?= htmlspecialchars($item['href']) ?>">

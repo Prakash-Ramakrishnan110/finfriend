@@ -5,18 +5,29 @@ $statusMsg = '';
 $alertType = 'success';
 
 if (isset($_GET['delete']) && $_GET['delete'] !== '') {
-    $db_class->prepareAndExecute("UPDATE branch SET active_sts = 'N' WHERE md5(branch_id) = ?", [(string)$_GET['delete']]);
+    $bRow = $db_class->fetchOnePrepared("SELECT branch_id FROM branch WHERE md5(branch_id) = ? AND created_by = 'partner' AND created_by_id = ? LIMIT 1", [(string)$_GET['delete'], (int)$uid]);
+    if ($bRow === null) {
+        ff_deny_access($db_class, $utype, (int)$uid, 'Branch belongs to another partner.', 'branch', null);
+    }
+    $db_class->prepareAndExecute("UPDATE branch SET active_sts = 'N' WHERE branch_id = ?", [(int)$bRow['branch_id']]);
+    ff_audit_log($db_class, $utype, (int)$uid, 'branch_deactivated', 'branch', (int)$bRow['branch_id'], []);
     $statusMsg = "Branch deactivated.";
     $alertType = 'error';
 } elseif (isset($_GET['act']) && $_GET['act'] !== '') {
-    $db_class->prepareAndExecute("UPDATE branch SET active_sts = 'Y' WHERE md5(branch_id) = ?", [(string)$_GET['act']]);
+    $bRow = $db_class->fetchOnePrepared("SELECT branch_id FROM branch WHERE md5(branch_id) = ? AND created_by = 'partner' AND created_by_id = ? LIMIT 1", [(string)$_GET['act'], (int)$uid]);
+    if ($bRow === null) {
+        ff_deny_access($db_class, $utype, (int)$uid, 'Branch belongs to another partner.', 'branch', null);
+    }
+    $db_class->prepareAndExecute("UPDATE branch SET active_sts = 'Y' WHERE branch_id = ?", [(int)$bRow['branch_id']]);
+    ff_audit_log($db_class, $utype, (int)$uid, 'branch_activated', 'branch', (int)$bRow['branch_id'], []);
     $statusMsg = "Branch activated.";
 } elseif (isset($_GET['status']) && $_GET['status'] !== '') {
     $statusMsg = (string)$_GET['status'];
 }
 
 $branches = $db_class->fetchAllPrepared(
-    "SELECT branch_id, name, mobileno, address, lat, log, photo, active_sts FROM branch ORDER BY branch_id DESC"
+    "SELECT branch_id, name, mobileno, address, lat, log, photo, active_sts FROM branch WHERE created_by = 'partner' AND created_by_id = ? ORDER BY branch_id DESC",
+    [(int)$uid]
 );
 ?>
 <!doctype html>

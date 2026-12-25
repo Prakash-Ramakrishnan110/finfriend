@@ -1,5 +1,6 @@
 <?php
 include("admin-session-header.php");
+ff_require_super_admin($isSuperAdmin, $db_class, $utype, $uid);
 
 $admins = $db_class->fetchAllPrepared(
     "SELECT admin_id, users_contact_name, users_login_username, users_contact_mobileno, users_email_id, users_type, users_active_sts

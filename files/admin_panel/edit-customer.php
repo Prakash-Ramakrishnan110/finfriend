@@ -14,6 +14,10 @@ if ($cidParam !== '') {
 $err = '';
 $success = '';
 
+if ($customer !== null && !ff_can_access_customer($db_class, $utype, $uid, $admin_branch_id, $isSuperAdmin, $customer)) {
+    ff_deny_access($db_class, $utype, $uid, 'Customer belongs to another branch.', 'customer', (int)$customer['customer_id']);
+}
+
 if ($_SERVER["REQUEST_METHOD"] === "POST" && $customer !== null) {
     $name = trim((string)($_POST['clientname'] ?? ''));
     $mobile = trim((string)($_POST['mobileno'] ?? ''));
@@ -33,6 +37,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST" && $customer !== null) {
             "UPDATE customer SET name = ?, mobileno = ?, whatsapp_no = ?, email_id = ?, address = ?, pincode = ?, work = ?, nominee = ?, edited_date = ?, edited_time = ?, edited_by = ?, edited_by_id = ? WHERE customer_id = ?",
             [$name, $mobile, $wano, $email, $address, $pincode, $work, $nominee, $now->format('Y/m/d'), $now->format('H:i:s'), $utype, $uid, $customer['customer_id']]
         );
+        ff_audit_log($db_class, $utype, $uid, 'customer_edited', 'customer', (int)$customer['customer_id'], ['name' => $name]);
         header("Location: view-customer.php?cid=" . md5((string)$customer['customer_id']) . "&r=1");
         exit();
     }

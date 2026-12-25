@@ -25,8 +25,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['req_id'], $_POST['req
     $reqAction = (string)$_POST['req_action'];
     $reqRow = $db_class->fetchOnePrepared("SELECT * FROM account_requests WHERE id = ? AND status = 'pending' LIMIT 1", [$reqId]);
     if ($reqRow !== null) {
-        if ($reqAction === 'reject') {
+            if ($reqAction === 'reject') {
             $db_class->prepareAndExecute("UPDATE account_requests SET status = 'rejected' WHERE id = ?", [$reqId]);
+            ff_audit_log($db_class, $utype, $uid, 'account_request_rejected', 'account_requests', $reqId, []);
             $reqNotice = "Account request #REQ-{$reqId} marked as rejected.";
         } elseif ($reqAction === 'approve') {
             $mob = (string)$reqRow['mobileno'];
@@ -36,14 +37,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['req_id'], $_POST['req
             } else {
                 $tz = new DateTimeZone('Asia/Kolkata');
                 $now = new DateTime('now', $tz);
-                $defaultPwd = substr($mob, -6);
-                $pwdHash = DatabaseClass::hashPassword($defaultPwd);
+                $tempPwd = bin2hex(random_bytes(6));
+                $pwdHash = DatabaseClass::hashPassword($tempPwd);
                 $agentRow = $db_class->fetchOnePrepared("SELECT agent_id FROM agent WHERE branch_id = ? AND active_sts = 'Y' ORDER BY agent_id ASC LIMIT 1", [$admin_branch_id]);
                 $agentId = $agentRow ? (int)$agentRow['agent_id'] : 1;
 
                 $db_class->prepareAndExecute(
-                    "INSERT INTO customer (company_id, company_name, name, mobileno, whatsapp_no, email_id, address, pincode, dob, password, original_password, profile_photo, bank_name, bank_ac_no, bank_ifsc_code, upi_id, bank_proof, bank_verification_status, pan_card_no, pan_proof, pan_verification_status, aadhar_card_no, aadhar_card_proof, aadhar_card_verification_status, latitude, longitude, active_sts, performance_color, created_date, created_time, created_by, created_by_id, edited_date, edited_time, edited_by, edited_by_id, last_login_date, last_login_time, agent_id, otp, work, nominee, cibil_score, alternative_mn, nominee_aadhar_image, current_address, current_pincode, prime, branch_id, google_map_link)
-                     VALUES (1, 'Devasena', ?, ?, ?, ?, ?, ?, '', ?, '', '', '', '', '', '', '', 'N', ?, '', 'N', ?, '', 'N', '', '', 'Y', '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, '', 0, '', '', '', '', 'N', ?, '')",
+                    "INSERT INTO customer (company_id, company_name, name, mobileno, whatsapp_no, email_id, address, pincode, dob, password, must_change_password, original_password, profile_photo, bank_name, bank_ac_no, bank_ifsc_code, upi_id, bank_proof, bank_verification_status, pan_card_no, pan_proof, pan_verification_status, aadhar_card_no, aadhar_card_proof, aadhar_card_verification_status, latitude, longitude, active_sts, performance_color, created_date, created_time, created_by, created_by_id, edited_date, edited_time, edited_by, edited_by_id, last_login_date, last_login_time, agent_id, otp, work, nominee, cibil_score, alternative_mn, nominee_aadhar_image, current_address, current_pincode, prime, branch_id, google_map_link)
+                     VALUES (1, 'Devasena', ?, ?, ?, ?, ?, ?, '', ?, 1, '', '', '', '', '', '', '', 'N', ?, '', 'N', ?, '', 'N', '', '', 'Y', '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, '', 0, '', '', '', '', 'N', ?, '')",
                     [
                         (string)$reqRow['name'],
                         $mob,
@@ -69,8 +70,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['req_id'], $_POST['req
                         $admin_branch_id,
                     ]
                 );
+                $newCid = (int)$db_class->getPdo()->lastInsertId();
                 $db_class->prepareAndExecute("UPDATE account_requests SET status = 'approved' WHERE id = ?", [$reqId]);
-                $reqNotice = "Customer created for " . htmlspecialchars((string)$reqRow['name']) . "! App Login Mobile: {$mob}, Default Password: {$defaultPwd}";
+                ff_audit_log($db_class, $utype, $uid, 'account_request_approved', 'customer', $newCid, ['req_id' => $reqId, 'must_change_password' => 1]);
+                $reqNotice = "Customer account created for " . htmlspecialchars((string)$reqRow['name']) . " (Mobile: " . htmlspecialchars($mob) . "). Temporary random password set; customer must set their password via OTP on first login.";
             }
         }
     }
@@ -86,8 +89,8 @@ $sql = "SELECT c.customer_id, c.name, c.mobileno, c.aadhar_card_no, c.performanc
                c.active_sts, a.name AS agent_name
         FROM customer c
         LEFT JOIN agent a ON a.agent_id = c.agent_id
-        WHERE c.branch_id = ? AND c.deleted_at IS NULL";
-$params = [$admin_branch_id];
+        WHERE " . ($isSuperAdmin ? "1=1" : "c.branch_id = ?") . " AND c.deleted_at IS NULL";
+$params = $isSuperAdmin ? [] : [$admin_branch_id];
 
 if ($kycFilter === 'pending') {
     $sql .= " AND (c.aadhar_card_verification_status = 'N' OR c.pan_verification_status = 'N' OR c.bank_verification_status = 'N')";

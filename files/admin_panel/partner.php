@@ -1,15 +1,20 @@
 <?php
 include("admin-session-header.php");
+ff_require_super_admin($isSuperAdmin, $db_class, $utype, $uid);
 
 $statusMsg = '';
 $alertType = 'success';
 
 if (isset($_GET['delete']) && $_GET['delete'] !== '') {
+    $pRow = $db_class->fetchOnePrepared("SELECT partner_id FROM partner WHERE md5(partner_id) = ? LIMIT 1", [(string)$_GET['delete']]);
     $db_class->prepareAndExecute("UPDATE partner SET active_sts = 'N' WHERE md5(partner_id) = ?", [(string)$_GET['delete']]);
+    ff_audit_log($db_class, $utype, $uid, 'partner_deactivated', 'partner', $pRow ? (int)$pRow['partner_id'] : null, []);
     $statusMsg = "Partner deactivated.";
     $alertType = 'error';
 } elseif (isset($_GET['act']) && $_GET['act'] !== '') {
+    $pRow = $db_class->fetchOnePrepared("SELECT partner_id FROM partner WHERE md5(partner_id) = ? LIMIT 1", [(string)$_GET['act']]);
     $db_class->prepareAndExecute("UPDATE partner SET active_sts = 'Y' WHERE md5(partner_id) = ?", [(string)$_GET['act']]);
+    ff_audit_log($db_class, $utype, $uid, 'partner_activated', 'partner', $pRow ? (int)$pRow['partner_id'] : null, []);
     $statusMsg = "Partner activated.";
 } elseif (isset($_GET['status']) && $_GET['status'] !== '') {
     $statusMsg = (string)$_GET['status'];

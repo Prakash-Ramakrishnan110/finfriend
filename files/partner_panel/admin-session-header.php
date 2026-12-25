@@ -1,6 +1,7 @@
 <?php
 	session_start();	
-include("../library/databaseclass.php");	//DB Connection, Close function file include
+require_once("../library/databaseclass.php");
+require_once("../library/auth_scope.php");
 $db_class=new DatabaseClass();				//Call DatabaseClass
 $validation_class=new DataValidation_Class();				//Call Data Validation class
 $privilege_class=new User_privilege();					//User Privilege checkdate

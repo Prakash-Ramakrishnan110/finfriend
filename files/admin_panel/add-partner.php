@@ -1,5 +1,6 @@
 <?php
 include("admin-session-header.php");
+ff_require_super_admin($isSuperAdmin, $db_class, $utype, $uid);
 
 $company_name = 'Devasena';
 $contact_name = '';

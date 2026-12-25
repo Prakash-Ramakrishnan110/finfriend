@@ -13,6 +13,9 @@ if ($cidParam !== '') {
 
 $loans = [];
 if ($customer !== null) {
+    if (!ff_can_access_customer($db_class, $utype, $uid, $admin_branch_id, $isSuperAdmin, $customer)) {
+        ff_deny_access($db_class, $utype, $uid, 'Customer belongs to another branch.', 'customer', (int)$customer['customer_id']);
+    }
     $loans = $db_class->fetchAllPrepared(
         "SELECT ld.loan_disbursed_id, ld.loan_id, ld.disbursed_date, ld.disbursed_amount, ld.status
          FROM loan_disbursed ld

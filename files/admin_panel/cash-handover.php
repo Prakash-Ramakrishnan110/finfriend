@@ -8,6 +8,10 @@ $now = (new DateTime('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d H:
 
 if (isset($_GET['approve']) && (int)$_GET['approve'] > 0) {
     $hid = (int)$_GET['approve'];
+    $hRow = $db_class->fetchOnePrepared("SELECT handover_id, branch_id FROM cash_handovers WHERE handover_id = ? LIMIT 1", [$hid]);
+    if ($hRow === null || (!$isSuperAdmin && (int)$hRow['branch_id'] !== $admin_branch_id)) {
+        ff_deny_access($db_class, $utype, $uid, 'Cash handover belongs to another branch.', 'cash_handovers', $hid);
+    }
     $db_class->prepareAndExecute(
         "UPDATE cash_handovers SET status = 'Approved', approved_by_id = ?, approved_at = ? WHERE handover_id = ? AND status = 'Pending'",
         [$uid, $now, $hid]
@@ -16,6 +20,10 @@ if (isset($_GET['approve']) && (int)$_GET['approve'] > 0) {
     $msg = "Cash handover #{$hid} approved.";
 } elseif (isset($_GET['reject']) && (int)$_GET['reject'] > 0) {
     $hid = (int)$_GET['reject'];
+    $hRow = $db_class->fetchOnePrepared("SELECT handover_id, branch_id FROM cash_handovers WHERE handover_id = ? LIMIT 1", [$hid]);
+    if ($hRow === null || (!$isSuperAdmin && (int)$hRow['branch_id'] !== $admin_branch_id)) {
+        ff_deny_access($db_class, $utype, $uid, 'Cash handover belongs to another branch.', 'cash_handovers', $hid);
+    }
     $db_class->prepareAndExecute(
         "UPDATE cash_handovers SET status = 'Rejected', approved_by_id = ?, approved_at = ? WHERE handover_id = ? AND status = 'Pending'",
         [$uid, $now, $hid]
@@ -26,8 +34,8 @@ if (isset($_GET['approve']) && (int)$_GET['approve'] > 0) {
 }
 
 $filter = trim((string)($_GET['status_filter'] ?? 'All'));
-$where = "1=1";
-$params = [];
+$where = $isSuperAdmin ? "1=1" : "ch.branch_id = ?";
+$params = $isSuperAdmin ? [] : [$admin_branch_id];
 if (in_array($filter, ['Pending', 'Approved', 'Rejected'], true)) {
     $where .= " AND ch.status = ?";
     $params[] = $filter;
@@ -43,13 +51,12 @@ $rows = $db_class->fetchAllPrepared(
     $params
 );
 
-$stats = $db_class->fetchOnePrepared(
-    "SELECT
+$statsSql = "SELECT
         COALESCE(SUM(CASE WHEN status = 'Pending' THEN amount ELSE 0 END), 0) AS pending_amt,
         COALESCE(SUM(CASE WHEN status = 'Approved' THEN amount ELSE 0 END), 0) AS approved_amt,
         SUM(CASE WHEN status = 'Pending' THEN 1 ELSE 0 END) AS pending_cnt
-     FROM cash_handovers"
-);
+     FROM cash_handovers" . ($isSuperAdmin ? "" : " WHERE branch_id = ?");
+$stats = $db_class->fetchOnePrepared($statsSql, $isSuperAdmin ? [] : [$admin_branch_id]);
 ?>
 <!doctype html>
 <html lang="en" dir="ltr">

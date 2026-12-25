@@ -2,21 +2,42 @@
 require_once __DIR__ . '/library/config.php';
 session_start();
 require_once __DIR__ . '/library/databaseclass.php';
+require_once __DIR__ . '/library/auth_scope.php';
 
-$isStaff = !empty($_SESSION['admin_session']) || !empty($_SESSION['partner_session']) || !empty($_SESSION['agent_session']);
-if (!$isStaff) {
+$db = new DatabaseClass();
+
+$isAdmin = !empty($_SESSION['admin_session']);
+$isPartner = !empty($_SESSION['partner_session']);
+$isAgent = !empty($_SESSION['agent_session']);
+$isStaff = $isAdmin || $isPartner || $isAgent;
+
+$customerTokenId = 0;
+$bearer = trim((string)($_GET['token'] ?? ''));
+if ($bearer === '' && !empty($_SERVER['HTTP_AUTHORIZATION']) && preg_match('/Bearer\s+(\S+)/i', $_SERVER['HTTP_AUTHORIZATION'], $m)) {
+    $bearer = $m[1];
+}
+if ($bearer !== '') {
+    $tokRow = $db->fetchOnePrepared(
+        "SELECT user_id FROM api_tokens WHERE user_type = 'customer' AND token_hash = ? AND expires_at > NOW() LIMIT 1",
+        [hash('sha256', $bearer)]
+    );
+    if ($tokRow !== null) {
+        $customerTokenId = (int)$tokRow['user_id'];
+    }
+}
+
+if (!$isStaff && $customerTokenId <= 0) {
     http_response_code(403);
     die('Unauthorized. Please log in to view No-Dues Certificates.');
 }
 
-$db = new DatabaseClass();
 $loanId = (int)($_GET['loan_id'] ?? 0);
 $loanHash = trim((string)($_GET['lid'] ?? ''));
 
 $loan = null;
 if ($loanId > 0) {
     $loan = $db->fetchOnePrepared(
-        "SELECT ld.*, c.name AS customer_name, c.mobileno AS customer_mobile, c.address AS customer_address, b.name AS branch_name
+        "SELECT ld.*, c.name AS customer_name, c.mobileno AS customer_mobile, c.address AS customer_address, c.agent_id AS customer_agent_id, b.name AS branch_name
          FROM loan_disbursed ld
          LEFT JOIN customer c ON c.customer_id = ld.customer_id
          LEFT JOIN branch b ON b.branch_id = ld.branch_id
@@ -25,13 +46,35 @@ if ($loanId > 0) {
     );
 } elseif ($loanHash !== '') {
     $loan = $db->fetchOnePrepared(
-        "SELECT ld.*, c.name AS customer_name, c.mobileno AS customer_mobile, c.address AS customer_address, b.name AS branch_name
+        "SELECT ld.*, c.name AS customer_name, c.mobileno AS customer_mobile, c.address AS customer_address, c.agent_id AS customer_agent_id, b.name AS branch_name
          FROM loan_disbursed ld
          LEFT JOIN customer c ON c.customer_id = ld.customer_id
          LEFT JOIN branch b ON b.branch_id = ld.branch_id
          WHERE md5(ld.loan_id) = ? LIMIT 1",
         [$loanHash]
     );
+}
+
+if ($loan !== null) {
+    if ($customerTokenId > 0 && !$isStaff) {
+        if ((int)$loan['customer_id'] !== $customerTokenId) {
+            ff_deny_access($db, 'customer', $customerTokenId, 'You can only view your own certificates.', 'loan_disbursed', (int)$loan['loan_id']);
+        }
+    } elseif ($isAdmin) {
+        $isSuper = strcasecmp((string)($_SESSION['admin_role'] ?? ''), 'Super Admin') === 0;
+        if (!$isSuper && (int)$loan['branch_id'] !== (int)($_SESSION['admin_branch_id'] ?? 0)) {
+            ff_deny_access($db, 'admin', (int)$_SESSION['admin_session'], 'Certificate belongs to another branch.', 'loan_disbursed', (int)$loan['loan_id']);
+        }
+    } elseif ($isPartner) {
+        $pBranches = ff_partner_branch_ids($db, (int)$_SESSION['partner_session']);
+        if (!in_array((int)$loan['branch_id'], $pBranches, true)) {
+            ff_deny_access($db, 'partner', (int)$_SESSION['partner_session'], 'Certificate belongs to another branch.', 'loan_disbursed', (int)$loan['loan_id']);
+        }
+    } elseif ($isAgent) {
+        if ((int)$loan['customer_agent_id'] !== (int)$_SESSION['agent_session']) {
+            ff_deny_access($db, 'agent', (int)$_SESSION['agent_session'], 'Certificate belongs to another agent customer.', 'loan_disbursed', (int)$loan['loan_id']);
+        }
+    }
 }
 
 $pendingCount = 0;

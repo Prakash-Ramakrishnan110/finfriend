@@ -43,7 +43,7 @@ if(empty($usernameerr) && empty($passworderr))
 	} else {
 	$rawPw = (string)$_POST["password"];
 	$row = $db_class->fetchOnePrepared(
-		"SELECT admin_id, users_login_password, branch_id FROM admin WHERE users_active_sts = 'Y' AND users_login_username = ? LIMIT 1",
+		"SELECT admin_id, users_login_password, branch_id, users_type FROM admin WHERE users_active_sts = 'Y' AND users_login_username = ? LIMIT 1",
 		[$un]
 	);
 
@@ -53,6 +53,7 @@ if(empty($usernameerr) && empty($passworderr))
 		session_regenerate_id(true);
 		$_SESSION['admin_session'] = $row['admin_id'];
 		$_SESSION['admin_branch_id'] = $row['branch_id'];
+		$_SESSION['admin_role'] = (string)$row['users_type'];
 		$uid = $row['admin_id'];
 
 		if (DatabaseClass::needsPasswordRehash($row['users_login_password'])) {

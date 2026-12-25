@@ -106,14 +106,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         } else {
             $timezone = new DateTimeZone("Asia/Kolkata");
             $now = new DateTime('now', $timezone);
-            $rawPwd = $data['pwd'] !== '' ? $data['pwd'] : substr($data['mobileno'] ?? '123456', -6);
+            $hasCustomPwd = ($data['pwd'] !== '');
+            $rawPwd = $hasCustomPwd ? $data['pwd'] : bin2hex(random_bytes(6));
+            $mustChange = $hasCustomPwd ? 0 : 1;
             $pwdHash = DatabaseClass::hashPassword($rawPwd);
 
             $fullAddr = trim(($data['address'] ?? '') . (!empty($data['city']) ? ', ' . $data['city'] : '') . (!empty($data['state']) ? ', ' . $data['state'] : ''));
 
             $db_class->prepareAndExecute(
-                "INSERT INTO customer (company_id, company_name, name, mobileno, whatsapp_no, email_id, address, pincode, dob, password, original_password, profile_photo, bank_name, bank_ac_no, bank_ifsc_code, upi_id, bank_proof, bank_verification_status, pan_card_no, pan_proof, pan_verification_status, aadhar_card_no, aadhar_card_proof, aadhar_card_verification_status, latitude, longitude, active_sts, performance_color, created_date, created_time, created_by, created_by_id, edited_date, edited_time, edited_by, edited_by_id, last_login_date, last_login_time, agent_id, otp, work, nominee, cibil_score, alternative_mn, nominee_aadhar_image, current_address, current_pincode, prime, branch_id, google_map_link)
-                 VALUES (1, 'Devasena', ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, 'N', ?, ?, 'N', ?, ?, 'N', '', '', 'Y', '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, 0, '', '', '', '', 'N', ?, '')",
+                "INSERT INTO customer (company_id, company_name, name, mobileno, whatsapp_no, email_id, address, pincode, dob, password, must_change_password, original_password, profile_photo, bank_name, bank_ac_no, bank_ifsc_code, upi_id, bank_proof, bank_verification_status, pan_card_no, pan_proof, pan_verification_status, aadhar_card_no, aadhar_card_proof, aadhar_card_verification_status, latitude, longitude, active_sts, performance_color, created_date, created_time, created_by, created_by_id, edited_date, edited_time, edited_by, edited_by_id, last_login_date, last_login_time, agent_id, otp, work, nominee, cibil_score, alternative_mn, nominee_aadhar_image, current_address, current_pincode, prime, branch_id, google_map_link)
+                 VALUES (1, 'Devasena', ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, 'N', ?, ?, 'N', ?, ?, 'N', '', '', 'Y', '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?, 0, '', '', '', '', 'N', ?, '')",
                 [
                     (string)($data['name'] ?? ''),
                     (string)($data['mobileno'] ?? ''),
@@ -123,6 +125,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     (string)($data['pincode'] ?? ''),
                     (string)($data['dob'] ?? ''),
                     $pwdHash,
+                    $mustChange,
                     (string)($data['profile_photo'] ?? ''),
                     (string)($data['bank_name'] ?? ''),
                     (string)($data['bank_acno'] ?? ''),
@@ -149,6 +152,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     $admin_branch_id,
                 ]
             );
+            $newCid = (int)$db_class->getPdo()->lastInsertId();
+            require_once("../library/audit_helper.php");
+            ff_audit_log($db_class, $utype, (int)$uid, 'customer_created', 'customer', $newCid, ['must_change_password' => $mustChange]);
 
             ff_clear_kyc_draft($db_class, 'admin', (int)$uid);
             header("Location: customer.php?r=1");

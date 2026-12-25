@@ -2,21 +2,42 @@
 require_once __DIR__ . '/library/config.php';
 session_start();
 require_once __DIR__ . '/library/databaseclass.php';
+require_once __DIR__ . '/library/auth_scope.php';
 
-$isStaff = !empty($_SESSION['admin_session']) || !empty($_SESSION['partner_session']) || !empty($_SESSION['agent_session']);
-if (!$isStaff) {
+$db = new DatabaseClass();
+
+$isAdmin = !empty($_SESSION['admin_session']);
+$isPartner = !empty($_SESSION['partner_session']);
+$isAgent = !empty($_SESSION['agent_session']);
+$isStaff = $isAdmin || $isPartner || $isAgent;
+
+$customerTokenId = 0;
+$bearer = trim((string)($_GET['token'] ?? ''));
+if ($bearer === '' && !empty($_SERVER['HTTP_AUTHORIZATION']) && preg_match('/Bearer\s+(\S+)/i', $_SERVER['HTTP_AUTHORIZATION'], $m)) {
+    $bearer = $m[1];
+}
+if ($bearer !== '') {
+    $tokRow = $db->fetchOnePrepared(
+        "SELECT user_id FROM api_tokens WHERE user_type = 'customer' AND token_hash = ? AND expires_at > NOW() LIMIT 1",
+        [hash('sha256', $bearer)]
+    );
+    if ($tokRow !== null) {
+        $customerTokenId = (int)$tokRow['user_id'];
+    }
+}
+
+if (!$isStaff && $customerTokenId <= 0) {
     http_response_code(403);
     die('Unauthorized. Please log in to view receipts.');
 }
 
-$db = new DatabaseClass();
 $cidHash = trim((string)($_GET['id'] ?? ''));
 $rawId = (int)($_GET['collection_id'] ?? 0);
 
 $row = null;
 if ($rawId > 0) {
     $row = $db->fetchOnePrepared(
-        "SELECT lc.*, c.name AS customer_name, c.mobileno AS customer_mobile, c.address AS customer_address, b.name AS branch_name
+        "SELECT lc.*, c.name AS customer_name, c.mobileno AS customer_mobile, c.address AS customer_address, c.agent_id AS customer_agent_id, b.name AS branch_name
          FROM loan_collection lc
          LEFT JOIN customer c ON c.customer_id = lc.customer_id
          LEFT JOIN branch b ON b.branch_id = lc.branch_id
@@ -25,13 +46,35 @@ if ($rawId > 0) {
     );
 } elseif ($cidHash !== '') {
     $row = $db->fetchOnePrepared(
-        "SELECT lc.*, c.name AS customer_name, c.mobileno AS customer_mobile, c.address AS customer_address, b.name AS branch_name
+        "SELECT lc.*, c.name AS customer_name, c.mobileno AS customer_mobile, c.address AS customer_address, c.agent_id AS customer_agent_id, b.name AS branch_name
          FROM loan_collection lc
          LEFT JOIN customer c ON c.customer_id = lc.customer_id
          LEFT JOIN branch b ON b.branch_id = lc.branch_id
          WHERE md5(lc.loan_collection_id) = ? LIMIT 1",
         [$cidHash]
     );
+}
+
+if ($row !== null) {
+    if ($customerTokenId > 0 && !$isStaff) {
+        if ((int)$row['customer_id'] !== $customerTokenId) {
+            ff_deny_access($db, 'customer', $customerTokenId, 'You can only view your own receipts.', 'loan_collection', (int)$row['loan_collection_id']);
+        }
+    } elseif ($isAdmin) {
+        $isSuper = strcasecmp((string)($_SESSION['admin_role'] ?? ''), 'Super Admin') === 0;
+        if (!$isSuper && (int)$row['branch_id'] !== (int)($_SESSION['admin_branch_id'] ?? 0)) {
+            ff_deny_access($db, 'admin', (int)$_SESSION['admin_session'], 'Receipt belongs to another branch.', 'loan_collection', (int)$row['loan_collection_id']);
+        }
+    } elseif ($isPartner) {
+        $pBranches = ff_partner_branch_ids($db, (int)$_SESSION['partner_session']);
+        if (!in_array((int)$row['branch_id'], $pBranches, true)) {
+            ff_deny_access($db, 'partner', (int)$_SESSION['partner_session'], 'Receipt belongs to another branch.', 'loan_collection', (int)$row['loan_collection_id']);
+        }
+    } elseif ($isAgent) {
+        if ((int)$row['customer_agent_id'] !== (int)$_SESSION['agent_session'] && (int)$row['loan_paid_by_id'] !== (int)$_SESSION['agent_session']) {
+            ff_deny_access($db, 'agent', (int)$_SESSION['agent_session'], 'Receipt belongs to another agent customer.', 'loan_collection', (int)$row['loan_collection_id']);
+        }
+    }
 }
 ?>
 <!doctype html>
