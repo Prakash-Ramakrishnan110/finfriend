@@ -1,5 +1,5 @@
 <?php
-$apkRel = "../downloads/devasena-passbook.apk?v=1.0.3";
+$apkRel = "../downloads/devasena-passbook.apk?v=1.0.4";
 $apkAbs = __DIR__ . "/../downloads/devasena-passbook.apk";
 $apkExists = file_exists($apkAbs);
 $apkSizeMb = $apkExists ? number_format(filesize($apkAbs) / (1024 * 1024), 1) . " MB" : "Available";
@@ -54,7 +54,7 @@ $apkSizeMb = $apkExists ? number_format(filesize($apkAbs) / (1024 * 1024), 1) . 
       </div>
 
       <?php if ($apkExists): ?>
-        <a href="<?php echo htmlspecialchars($apkRel); ?>" download="devasena-passbook.apk" class="ff-btn ff-btn-brand ff-btn-block" style="margin-bottom:12px;">
+        <a href="<?php echo htmlspecialchars($apkRel); ?>" download="devasena-passbook-v1.0.4.apk" class="ff-btn ff-btn-brand ff-btn-block" style="margin-bottom:12px;">
           Download Customer APK
         </a>
       <?php else: ?>

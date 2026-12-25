@@ -166,7 +166,7 @@ $dateStr = (new DateTime('now', new DateTimeZone('Asia/Kolkata')))->format('d M 
             Install Desktop App
           </button>
           <?php if ($apkExists): ?>
-            <a href="downloads/devasena-passbook.apk?v=1.0.3" download="devasena-passbook.apk" class="ff-btn ff-btn-brand ff-btn-sm">
+            <a href="downloads/devasena-passbook.apk?v=1.0.4" download="devasena-passbook-v1.0.4.apk" class="ff-btn ff-btn-brand ff-btn-sm">
               <?= ff_svg_icon('download') ?> Download APK
             </a>
           <?php endif; ?>
