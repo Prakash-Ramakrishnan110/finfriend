@@ -773,6 +773,26 @@ class _PassbookShellState extends State<PassbookShell> {
     );
   }
 
+  String _friendlyStatusLabel(String st) {
+    switch (st) {
+      case 'loan_active':
+        return 'ACTIVE';
+      case 'loan_requested':
+        return 'REQUESTED';
+      case 'kyc_rejected':
+        return 'VERIFICATION NEEDED';
+      case 'kyc_approved':
+        return 'VERIFIED';
+      case 'kyc_incomplete':
+      case 'under_review':
+        return 'UNDER REVIEW';
+      case 'fully_paid':
+        return 'SETTLED';
+      default:
+        return 'NEW';
+    }
+  }
+
   Widget _buildLoanTab() {
     final loan = _loan;
     final paid = ((loan?['paid'] ?? 0) as num).toDouble();
@@ -797,7 +817,7 @@ class _PassbookShellState extends State<PassbookShell> {
               children: [
                 Text(_isTa ? 'கணக்கு விவரம்' : 'Account Status & Schedule', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                 const Divider(height: 18),
-                _summaryRow('Status', status.replaceAll('_', ' ').toUpperCase()),
+                _summaryRow('Status', _friendlyStatusLabel(status)),
                 const SizedBox(height: 8),
                 _summaryRow('Account Amount', '₹${((loan?['disbursed_amount'] ?? 0) as num).toStringAsFixed(0)}'),
                 const SizedBox(height: 8),
@@ -1067,7 +1087,7 @@ class _PassbookShellState extends State<PassbookShell> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'All installments and fines for ${_profile['name'] ?? 'your account'} are fully paid (₹0 balance).',
+                  'All installments and fees for ${_profile['name'] ?? 'your account'} are fully paid (₹0 balance).',
                   style: const TextStyle(fontSize: 12, color: Color(0xFF166534)),
                 ),
                 const SizedBox(height: 10),
