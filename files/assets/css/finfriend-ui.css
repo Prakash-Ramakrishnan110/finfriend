@@ -597,3 +597,8 @@ body.app footer.footer {
 @keyframes ffSpin {
   to { transform: rotate(360deg); }
 }
+
+/* Disable blocking full-screen white loader for instant page transitions */
+#global-loader {
+  display: none !important;
+}
