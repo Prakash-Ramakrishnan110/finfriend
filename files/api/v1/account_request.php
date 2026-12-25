@@ -1,0 +1,48 @@
+<?php
+require_once __DIR__ . '/_bootstrap.php';
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    ff_json_out(['ok' => false, 'error' => 'Method not allowed'], 405);
+}
+
+$db_class->prepareAndExecute(
+    "CREATE TABLE IF NOT EXISTS account_requests (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        name VARCHAR(150) NOT NULL,
+        mobileno VARCHAR(20) NOT NULL,
+        whatsapp_no VARCHAR(20) NOT NULL DEFAULT '',
+        email_id VARCHAR(150) NOT NULL DEFAULT '',
+        address TEXT NOT NULL,
+        pincode VARCHAR(10) NOT NULL,
+        work VARCHAR(120) NOT NULL DEFAULT '',
+        status VARCHAR(20) NOT NULL DEFAULT 'pending',
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )"
+);
+
+$in = ff_json_input();
+$name = trim((string)($in['name'] ?? ''));
+$mobile = preg_replace('/\D+/', '', (string)($in['mobileno'] ?? ''));
+$whatsapp = preg_replace('/\D+/', '', (string)($in['whatsapp_no'] ?? ''));
+$email = trim((string)($in['email_id'] ?? ''));
+$address = trim((string)($in['address'] ?? ''));
+$pincode = preg_replace('/\D+/', '', (string)($in['pincode'] ?? ''));
+$work = trim((string)($in['work'] ?? ''));
+
+if ($name === '' || strlen($mobile) !== 10 || $address === '' || strlen($pincode) !== 6) {
+    ff_json_out(['ok' => false, 'error' => 'Please enter Full Name, 10-digit Mobile, Address, and 6-digit PIN Code.'], 422);
+}
+
+$db_class->prepareAndExecute(
+    "INSERT INTO account_requests (name, mobileno, whatsapp_no, email_id, address, pincode, work, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')",
+    [$name, $mobile, $whatsapp !== '' ? $whatsapp : $mobile, $email, $address, $pincode, $work]
+);
+
+$reqId = (int)$db_class->getPdo()->lastInsertId();
+
+ff_json_out([
+    'ok' => true,
+    'request_id' => $reqId,
+    'message' => 'Your request has been submitted. Our branch team will call you shortly to complete your KYC and activate your account.',
+]);

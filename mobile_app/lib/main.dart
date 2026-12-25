@@ -208,11 +208,15 @@ class _AuthScreenState extends State<AuthScreen> {
                     ),
                     const SizedBox(height: 12),
                     ElevatedButton.icon(
-                      onPressed: _openWhatsappSignup,
-                      icon: const Icon(Icons.chat_bubble_outline, size: 18),
-                      label: const Text('Request Account on WhatsApp', style: TextStyle(fontWeight: FontWeight.w700)),
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(builder: (_) => const AccountRequestScreen()),
+                        );
+                      },
+                      icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
+                      label: const Text('Request New Account', style: TextStyle(fontWeight: FontWeight.w700)),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: DevasenaColors.success,
+                        backgroundColor: DevasenaColors.black,
                         foregroundColor: DevasenaColors.white,
                         minimumSize: const Size.fromHeight(46),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -220,7 +224,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'Our branch team will verify your details and send your login password.',
+                      'Submit your details and our branch team will call you to complete KYC and activate your passbook.',
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 11, color: DevasenaColors.muted),
                     ),
@@ -231,8 +235,9 @@ class _AuthScreenState extends State<AuthScreen> {
                       style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: DevasenaColors.success),
                     ),
                     const SizedBox(height: 6),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         TextButton(
                           onPressed: () => NativeLauncher.openUrl('https://devasena.fusionengine.in/privacy.html'),
@@ -1119,6 +1124,186 @@ class _PassbookShellState extends State<PassbookShell> {
             const SizedBox(height: 2),
             Text(val, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: color)),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class AccountRequestScreen extends StatefulWidget {
+  const AccountRequestScreen({super.key});
+
+  @override
+  State<AccountRequestScreen> createState() => _AccountRequestScreenState();
+}
+
+class _AccountRequestScreenState extends State<AccountRequestScreen> {
+  final _nameCtrl = TextEditingController();
+  final _mobileCtrl = TextEditingController();
+  final _waCtrl = TextEditingController();
+  final _emailCtrl = TextEditingController();
+  final _addrCtrl = TextEditingController();
+  final _pinCtrl = TextEditingController();
+  final _workCtrl = TextEditingController();
+
+  bool _loading = false;
+  String? _error;
+  int? _requestId;
+
+  static const String _defaultWhatsapp = '917418132954';
+
+  Future<void> _submit() async {
+    setState(() {
+      _error = null;
+      _loading = true;
+    });
+    final name = _nameCtrl.text.trim();
+    final mobile = _mobileCtrl.text.trim();
+    final addr = _addrCtrl.text.trim();
+    final pin = _pinCtrl.text.trim();
+
+    if (name.isEmpty || mobile.length != 10 || addr.isEmpty || pin.length != 6) {
+      setState(() {
+        _error = 'Please fill Full Name, 10-digit Mobile, Address, and 6-digit PIN Code.';
+        _loading = false;
+      });
+      return;
+    }
+
+    try {
+      final res = await ApiClient.post('account_request.php', {
+        'name': name,
+        'mobileno': mobile,
+        'whatsapp_no': _waCtrl.text.trim(),
+        'email_id': _emailCtrl.text.trim(),
+        'address': addr,
+        'pincode': pin,
+        'work': _workCtrl.text.trim(),
+      });
+      if (res['ok'] == true) {
+        setState(() => _requestId = (res['request_id'] as num?)?.toInt() ?? 1);
+      } else {
+        setState(() => _error = (res['error'] ?? 'Could not submit request').toString());
+      }
+    } catch (e) {
+      setState(() => _error = 'Network error: $e');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _sendOnWhatsapp() async {
+    final text = Uri.encodeComponent(
+      'New Account Request #REQ-$_requestId\n'
+      'Name: ${_nameCtrl.text.trim()}\n'
+      'Mobile: ${_mobileCtrl.text.trim()}\n'
+      'Address: ${_addrCtrl.text.trim()}, PIN: ${_pinCtrl.text.trim()}\n'
+      'Occupation: ${_workCtrl.text.trim()}',
+    );
+    await NativeLauncher.openUrl('https://wa.me/$_defaultWhatsapp?text=$text');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Request New Account', style: TextStyle(fontWeight: FontWeight.w800))),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Container(
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(
+                color: DevasenaColors.white,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: DevasenaColors.border),
+              ),
+              child: _requestId != null
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Icon(Icons.check_circle_outline, size: 60, color: DevasenaColors.success),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Request Submitted (#REQ-$_requestId)',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 8),
+                        const Text(
+                          'Thank you! Our Devasena branch team will call you shortly to complete your KYC verification and share your passbook login details.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 13, color: DevasenaColors.muted, height: 1.5),
+                        ),
+                        const SizedBox(height: 20),
+                        ElevatedButton.icon(
+                          onPressed: _sendOnWhatsapp,
+                          icon: const Icon(Icons.chat_bubble_outline, size: 18),
+                          label: const Text('Also Send Details on WhatsApp', style: TextStyle(fontWeight: FontWeight.w700)),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: DevasenaColors.success,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size.fromHeight(46),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        OutlinedButton(
+                          onPressed: () => Navigator.pop(context),
+                          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+                          child: const Text('Back to Sign In', style: TextStyle(fontWeight: FontWeight.w700)),
+                        ),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Text('Customer Details', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Fill in your details below. Our team will call you to complete KYC and activate your account.',
+                          style: TextStyle(fontSize: 12, color: DevasenaColors.muted),
+                        ),
+                        const SizedBox(height: 16),
+                        if (_error != null) ...[
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(color: const Color(0xFFFEE2E2), borderRadius: BorderRadius.circular(10)),
+                            child: Text(_error!, style: const TextStyle(color: DevasenaColors.danger, fontSize: 12, fontWeight: FontWeight.w600)),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                        TextField(controller: _nameCtrl, decoration: const InputDecoration(labelText: 'Full Name *', border: OutlineInputBorder(), isDense: true)),
+                        const SizedBox(height: 10),
+                        TextField(controller: _mobileCtrl, keyboardType: TextInputType.phone, maxLength: 10, decoration: const InputDecoration(labelText: 'Mobile Number (10 digits) *', counterText: '', border: OutlineInputBorder(), isDense: true)),
+                        const SizedBox(height: 10),
+                        TextField(controller: _waCtrl, keyboardType: TextInputType.phone, maxLength: 10, decoration: const InputDecoration(labelText: 'WhatsApp Number (Optional)', counterText: '', border: OutlineInputBorder(), isDense: true)),
+                        const SizedBox(height: 10),
+                        TextField(controller: _emailCtrl, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'Email Address (Optional)', border: OutlineInputBorder(), isDense: true)),
+                        const SizedBox(height: 10),
+                        TextField(controller: _addrCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'Full Address *', border: OutlineInputBorder(), isDense: true)),
+                        const SizedBox(height: 10),
+                        TextField(controller: _pinCtrl, keyboardType: TextInputType.number, maxLength: 6, decoration: const InputDecoration(labelText: 'PIN Code (6 digits) *', counterText: '', border: OutlineInputBorder(), isDense: true)),
+                        const SizedBox(height: 10),
+                        TextField(controller: _workCtrl, decoration: const InputDecoration(labelText: 'Occupation / Work (Optional)', border: OutlineInputBorder(), isDense: true)),
+                        const SizedBox(height: 16),
+                        ElevatedButton(
+                          onPressed: _loading ? null : _submit,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: DevasenaColors.brandRed,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size.fromHeight(48),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                          child: _loading
+                              ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                              : const Text('Submit Account Request', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                        ),
+                      ],
+                    ),
+            ),
+          ),
         ),
       ),
     );
