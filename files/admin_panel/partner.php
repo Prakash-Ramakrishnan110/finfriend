@@ -1,8 +1,23 @@
 <?php
 include("admin-session-header.php");
+require_once("../library/password_reset_helper.php");
 
 $statusMsg = '';
 $alertType = 'success';
+$resetLink = '';
+$resetPartnerName = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reset_partner_id'])) {
+    $pid = (int)$_POST['reset_partner_id'];
+    $pRow = $db_class->fetchOnePrepared("SELECT partner_id, contact_name FROM partner WHERE partner_id = ? LIMIT 1", [$pid]);
+    if ($pRow !== null) {
+        $tok = ff_create_password_reset_token($db_class, 'partner', (int)$pRow['partner_id'], $utype, (int)$uid);
+        $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+        $host = (string)($_SERVER['HTTP_HOST'] ?? 'devasena.fusionengine.in');
+        $resetLink = $scheme . '://' . $host . '/partner_panel/reset-password.php?token=' . urlencode($tok);
+        $resetPartnerName = (string)$pRow['contact_name'];
+    }
+}
 
 if (isset($_GET['delete']) && $_GET['delete'] !== '') {
     $db_class->prepareAndExecute("UPDATE partner SET active_sts = 'N' WHERE md5(partner_id) = ?", [(string)$_GET['delete']]);
@@ -55,6 +70,17 @@ $partners = $db_class->fetchAllPrepared(
                                 </div>
                             <?php endif; ?>
 
+                            <?php if ($resetLink !== ''): ?>
+                                <div class="ff-state ff-state-success mb-3">
+                                    <strong>15-Minute Reset Link for <?php echo htmlspecialchars($resetPartnerName); ?>:</strong>
+                                    <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                                        <input type="text" readonly value="<?php echo htmlspecialchars($resetLink); ?>" id="ffPartnerResetUrl" class="form-control" style="flex:1; min-width:220px;" onclick="this.select();">
+                                        <button type="button" class="ff-btn ff-btn-primary ff-btn-sm" onclick="navigator.clipboard.writeText(document.getElementById('ffPartnerResetUrl').value); this.textContent='Copied!';">Copy Link</button>
+                                    </div>
+                                    <div style="font-size:12px; margin-top:6px;">Send this single-use link to the partner on WhatsApp. It expires in 15 minutes.</div>
+                                </div>
+                            <?php endif; ?>
+
                             <div class="ff-card">
                                 <div class="ff-card-header">
                                     <h3 class="ff-card-title">All Partners (<?php echo count($partners); ?>)</h3>
@@ -90,6 +116,10 @@ $partners = $db_class->fetchAllPrepared(
                                                             </span>
                                                         </td>
                                                         <td class="text-end">
+                                                            <form method="post" action="" style="display:inline; margin-right:6px;">
+                                                                <input type="hidden" name="reset_partner_id" value="<?php echo (int)$p['partner_id']; ?>">
+                                                                <button type="submit" class="ff-btn ff-btn-outline ff-btn-sm">Reset Password</button>
+                                                            </form>
                                                             <?php if ($isActive): ?>
                                                                 <a href="partner.php?delete=<?php echo $pidHash; ?>" class="ff-btn ff-btn-outline ff-btn-sm" onclick="return confirm('Deactivate this partner?');">Deactivate</a>
                                                             <?php else: ?>
