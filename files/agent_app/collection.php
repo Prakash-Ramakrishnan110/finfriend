@@ -8,21 +8,46 @@ $todaySlash = $now->format('Y/m/d');
 $todayIso = $now->format('Y-m-d');
 
 $filter = (string)($_GET['r'] ?? 'all');
-$sql = "SELECT ls.loan_schedule_id, ls.loan_id, ls.loan_due_date, ls.loan_due_amount, ls.fine_request_status, ls.fine_approved_amount,
-               c.name AS customer_name, c.mobileno
-        FROM loan_schedule ls
-        INNER JOIN customer c ON c.customer_id = ls.customer_id
-        WHERE c.agent_id = ? AND ls.loan_payment_status = 'pending'";
-$params = [$uid];
-if ($filter === 'today') {
-    $sql .= " AND ls.loan_due_date = ?";
-    $params[] = $todaySlash;
-} elseif ($filter === 'overdue') {
-    $sql .= " AND ls.loan_due_date < ?";
-    $params[] = $todaySlash;
+$dues = [];
+$collectedToday = [];
+$collectedTodayTotal = 0.0;
+
+if ($filter === 'collected_today') {
+    $collectedToday = $db_class->fetchAllPrepared(
+        "SELECT lc.loan_collection_id, lc.loan_id, lc.loan_schedule_id, lc.loan_payment_type,
+                lc.fine_amount, lc.total_amount, lc.loan_paid_date, lc.loan_paid_time, lc.transaction_id,
+                c.name AS customer_name, c.mobileno
+         FROM loan_collection lc
+         INNER JOIN customer c ON c.customer_id = lc.customer_id
+         WHERE c.agent_id = ? AND lc.loan_paid_date = ?
+         ORDER BY lc.loan_collection_id DESC",
+        [$uid, $todayIso]
+    );
+    $sumRow = $db_class->fetchOnePrepared(
+        "SELECT COALESCE(SUM(lc.total_amount), 0) AS total_sum
+         FROM loan_collection lc
+         INNER JOIN customer c ON c.customer_id = lc.customer_id
+         WHERE c.agent_id = ? AND lc.loan_paid_date = ?",
+        [$uid, $todayIso]
+    );
+    $collectedTodayTotal = (float)($sumRow['total_sum'] ?? 0);
+} else {
+    $sql = "SELECT ls.loan_schedule_id, ls.loan_id, ls.loan_due_date, ls.loan_due_amount, ls.fine_request_status, ls.fine_approved_amount,
+                   c.name AS customer_name, c.mobileno
+            FROM loan_schedule ls
+            INNER JOIN customer c ON c.customer_id = ls.customer_id
+            WHERE c.agent_id = ? AND ls.loan_payment_status = 'pending'";
+    $params = [$uid];
+    if ($filter === 'today') {
+        $sql .= " AND ls.loan_due_date = ?";
+        $params[] = $todaySlash;
+    } elseif ($filter === 'overdue') {
+        $sql .= " AND ls.loan_due_date < ?";
+        $params[] = $todaySlash;
+    }
+    $sql .= " ORDER BY ls.loan_due_date ASC LIMIT 100";
+    $dues = $db_class->fetchAllPrepared($sql, $params);
 }
-$sql .= " ORDER BY ls.loan_due_date ASC LIMIT 100";
-$dues = $db_class->fetchAllPrepared($sql, $params);
 ?>
 <!doctype html>
 <html lang="en" dir="ltr">
@@ -43,8 +68,45 @@ $dues = $db_class->fetchAllPrepared($sql, $params);
             <a href="collection.php" class="ff-btn <?= $filter === 'all' || $filter === '1' ? 'ff-btn-brand' : 'ff-btn-outline' ?>" style="min-height:36px;">All Pending</a>
             <a href="collection.php?r=today" class="ff-btn <?= $filter === 'today' ? 'ff-btn-brand' : 'ff-btn-outline' ?>" style="min-height:36px;">Due Today</a>
             <a href="collection.php?r=overdue" class="ff-btn <?= $filter === 'overdue' ? 'ff-btn-brand' : 'ff-btn-outline' ?>" style="min-height:36px;">Overdue</a>
+            <a href="collection.php?r=collected_today" class="ff-btn <?= $filter === 'collected_today' ? 'ff-btn-brand' : 'ff-btn-outline' ?>" style="min-height:36px;">Collected Today</a>
           </div>
         </div>
+        <?php if ($filter === 'collected_today'): ?>
+          <section class="ff-card" style="margin-bottom:14px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+              <div>
+                <div style="font-size:13px; color:var(--ff-muted);">Collected Today (IST: <?= htmlspecialchars($now->format('d M Y')) ?>)</div>
+                <div style="font-size:24px; font-weight:700; color:var(--ff-black);">₹<?= number_format($collectedTodayTotal, 2) ?></div>
+              </div>
+              <div style="font-size:13px; color:var(--ff-muted);"><?= count($collectedToday) ?> record(s)</div>
+            </div>
+          </section>
+          <section class="ff-card">
+            <?php if (count($collectedToday) === 0): ?>
+              <div class="ff-state ff-state-empty">No collections recorded today (IST).</div>
+            <?php else: ?>
+              <div class="ff-table-wrap">
+                <table class="ff-table">
+                  <thead><tr><th>Receipt #</th><th>Customer</th><th>Mobile</th><th>Loan</th><th>Method</th><th>Fine</th><th>Total Paid</th><th>Time (IST)</th></tr></thead>
+                  <tbody>
+                    <?php foreach ($collectedToday as $ct): ?>
+                      <tr>
+                        <td data-label="Receipt #">#<?= (int)$ct['loan_collection_id'] ?></td>
+                        <td data-label="Customer"><strong><?= htmlspecialchars((string)$ct['customer_name']) ?></strong></td>
+                        <td data-label="Mobile"><?= htmlspecialchars((string)$ct['mobileno']) ?></td>
+                        <td data-label="Loan">LN-<?= (int)$ct['loan_id'] ?></td>
+                        <td data-label="Method"><?= htmlspecialchars(ucfirst((string)$ct['loan_payment_type'])) ?></td>
+                        <td data-label="Fine">₹<?= number_format((float)$ct['fine_amount'], 2) ?></td>
+                        <td data-label="Total Paid"><strong>₹<?= number_format((float)$ct['total_amount'], 2) ?></strong></td>
+                        <td data-label="Time (IST)"><?= htmlspecialchars((string)$ct['loan_paid_time']) ?></td>
+                      </tr>
+                    <?php endforeach; ?>
+                  </tbody>
+                </table>
+              </div>
+            <?php endif; ?>
+          </section>
+        <?php else: ?>
         <section class="ff-card">
           <?php if (count($dues) === 0): ?>
             <div class="ff-state ff-state-empty">No pending collections found.</div>
@@ -77,6 +139,7 @@ $dues = $db_class->fetchAllPrepared($sql, $params);
             </div>
           <?php endif; ?>
         </section>
+        <?php endif; ?>
       </div>
     </div>
   </div>

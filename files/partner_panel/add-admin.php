@@ -1,13 +1,18 @@
 <?php
 include("admin-session-header.php");
-ff_deny_access($db_class, $utype, (int)$uid, 'Only Super Admin can add Admin users.');
+
+$ownBranches = $db_class->fetchAllPrepared(
+    "SELECT branch_id, name FROM branch WHERE created_by = 'partner' AND created_by_id = ? AND active_sts = 'Y' ORDER BY branch_id DESC",
+    [(int)$uid]
+);
+$ownBranchIds = array_map(static fn(array $b): int => (int)$b['branch_id'], $ownBranches);
 
 $clientname = '';
 $mobileno = '';
 $emailid = '';
 $address = '';
 $un = '';
-$ut = 'Admin';
+$branchId = 0;
 
 $clientnameErr = '';
 $mobilenoErr = '';
@@ -15,7 +20,7 @@ $emailidErr = '';
 $addressErr = '';
 $unErr = '';
 $pwdErr = '';
-$utErr = '';
+$branchErr = '';
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if (empty($_POST["clientname"])) {
@@ -72,34 +77,39 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $pwdErr = "Password must be at least 6 characters";
     }
 
-    if (empty($_POST["ut"])) {
-        $utErr = "Choose user type";
-    } else {
-        $ut = $validation_class->test_input(trim($_POST["ut"]));
+    $branchId = (int)($_POST["branch_id"] ?? 0);
+    if ($branchId <= 0) {
+        $branchErr = "Choose a branch";
+    } elseif (!in_array($branchId, $ownBranchIds, true)) {
+        ff_deny_access($db_class, $utype, (int)$uid, 'Cannot create Admin for a branch you do not own.', 'branch', $branchId);
     }
 
-    if ($clientnameErr === '' && $mobilenoErr === '' && $emailidErr === '' && $addressErr === '' && $unErr === '' && $pwdErr === '' && $utErr === '') {
+    // Role is fixed to Admin on the server; ignore any role parameter sent in request
+    $fixedRole = 'Admin';
+
+    if ($clientnameErr === '' && $mobilenoErr === '' && $emailidErr === '' && $addressErr === '' && $unErr === '' && $pwdErr === '' && $branchErr === '') {
         $timezone = new DateTimeZone("Asia/Kolkata");
         $date = new DateTime("now", $timezone);
         $t = $date->format('H:i:s');
         $d = $date->format("Y-m-d");
         $pwdHash = DatabaseClass::hashPassword($pwd);
+        ff_ensure_must_change_password_columns($db_class);
 
         $db_class->prepareAndExecute(
             "INSERT INTO admin (
                 users_company_id, users_company_name, users_contact_name, users_contact_mobileno,
-                users_login_username, users_login_password, users_profile_photo, users_active_sts,
+                users_login_username, users_login_password, must_change_password, users_profile_photo, users_active_sts,
                 users_created_date, users_created_time, users_created_by, users_created_by_id,
                 users_edited_date, users_edited_time, users_edited_by, users_edited_by_id,
                 users_original_password, users_last_login_date, users_last_login_time,
                 users_email_id, users_address, users_type, branch_id
              ) VALUES (
                 1, 'Devasena', ?, ?,
-                ?, ?, '', 'Y',
+                ?, ?, 1, '', 'Y',
                 ?, ?, ?, ?,
                 ?, ?, ?, ?,
                 '', ?, ?,
-                ?, ?, ?, 1
+                ?, ?, ?, ?
              )",
             [
                 $clientname, $mobileno,
@@ -107,11 +117,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $d, $t, $utype, $uid,
                 $d, $t, $utype, $uid,
                 $d, $t,
-                $emailid, $address, $ut
+                $emailid, $address, $fixedRole, $branchId
             ]
         );
+        $newAdminId = (int)$db_class->getPdo()->lastInsertId();
+        ff_audit_log($db_class, $utype, (int)$uid, 'branch_admin_created', 'admin', $newAdminId, ['branch_id' => $branchId, 'role' => $fixedRole]);
 
-        header("Location: admin.php?status=" . urlencode("Admin Created - " . $clientname));
+        header("Location: admin.php?status=" . urlencode("Branch Admin Created - " . $clientname));
         exit();
     }
 }
@@ -171,12 +183,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                                         </div>
 
                                         <div class="form-group mb-3">
-                                            <label class="form-label fw-semibold">User Type <span class="text-danger">*</span></label>
-                                            <select class="form-control form-select" name="ut" required>
-                                                <option value="Admin" <?php echo $ut === 'Admin' ? 'selected' : ''; ?>>Admin</option>
-                                                <option value="Super Admin" <?php echo $ut === 'Super Admin' ? 'selected' : ''; ?>>Super Admin</option>
+                                            <label class="form-label fw-semibold">Branch (Fixed Role: Admin) <span class="text-danger">*</span></label>
+                                            <select class="form-control form-select" name="branch_id" required>
+                                                <option value="">Select your branch...</option>
+                                                <?php foreach ($ownBranches as $ob): ?>
+                                                    <option value="<?php echo (int)$ob['branch_id']; ?>" <?php echo $branchId === (int)$ob['branch_id'] ? 'selected' : ''; ?>>
+                                                        <?php echo htmlspecialchars((string)$ob['name']); ?>
+                                                    </option>
+                                                <?php endforeach; ?>
                                             </select>
-                                            <?php if ($utErr !== ''): ?><span class="text-danger small"><?php echo htmlspecialchars($utErr); ?></span><?php endif; ?>
+                                            <?php if ($branchErr !== ''): ?><span class="text-danger small"><?php echo htmlspecialchars($branchErr); ?></span><?php endif; ?>
                                         </div>
                                     </div>
 

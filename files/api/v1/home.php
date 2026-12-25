@@ -131,6 +131,23 @@ try {
     $pendingProofs = [];
 }
 
+$unpaidCheck = $db_class->fetchOnePrepared(
+    "SELECT COUNT(*) AS cnt FROM loan_schedule WHERE customer_id = ? AND loan_payment_status = 'pending'",
+    [$cid]
+);
+$hasAnyPendingSchedule = ((int)($unpaidCheck['cnt'] ?? 0)) > 0;
+$hasActiveUnpaid = ($loanSummary !== null && ((float)$loanSummary['balance'] > 0 || (float)$loanSummary['fine'] > 0));
+$noDuesEligible = (count($paidLoans) > 0 && !$hasAnyPendingSchedule && !$hasActiveUnpaid);
+
+$receipts = $db_class->fetchAllPrepared(
+    "SELECT loan_collection_id, loan_id, loan_schedule_id, loan_payment_type, fine_amount, total_amount, loan_paid_date, transaction_id
+     FROM loan_collection
+     WHERE customer_id = ?
+     ORDER BY loan_collection_id DESC
+     LIMIT 50",
+    [$cid]
+);
+
 $rzpKey = ff_env('RAZORPAY_KEY_ID', '');
 
 ff_json_out([
@@ -138,6 +155,17 @@ ff_json_out([
     'status' => $status,
     'kyc_percent' => $kycPercent,
     'rejected_docs' => $rejected,
+    'kyc_details' => [
+        'aadhaar_status' => (string)($customer['aadhar_card_verification_status'] ?? 'P'),
+        'pan_status' => (string)($customer['pan_verification_status'] ?? 'P'),
+        'bank_status' => (string)($customer['bank_verification_status'] ?? 'P'),
+        'rejection_reason' => count($rejected) > 0
+            ? ('Rejected document(s): ' . implode(', ', $rejected) . '. Please contact your branch or assigned agent.')
+            : '',
+    ],
+    'no_dues_eligible' => $noDuesEligible,
+    'paid_loans' => $paidLoans,
+    'receipts' => $receipts,
     'app_config' => [
         'upi_id' => ff_env('DEVASENA_UPI_ID', 'devasena@upi'),
         'whatsapp_number' => ff_env('DEVASENA_WHATSAPP', '917418132954'),

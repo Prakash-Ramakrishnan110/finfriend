@@ -60,13 +60,14 @@ function ff_get_menu_items(string $role): array
             ['label' => 'Account',          'href' => 'profile.php',                           'icon' => 'user',      'match' => ['profile.php']],
         ],
         'partner' => [
-            ['label' => 'Dashboard',   'href' => 'userwelcome.php',          'icon' => 'dashboard', 'match' => ['userwelcome.php']],
-            ['label' => 'Deposits',    'href' => 'deposit.php',              'icon' => 'funds',     'match' => ['deposit.php', 'add-deposit.php']],
-            ['label' => 'Branches',    'href' => 'branch.php',               'icon' => 'branch',    'match' => ['branch.php', 'add-branch.php', 'edit-branch.php']],
-            ['label' => 'Admins',      'href' => 'admin.php',                'icon' => 'users',     'match' => ['admin.php', 'add-admin.php']],
-            ['label' => 'Loans',       'href' => 'loan-request.php',         'icon' => 'loan',      'match' => ['loan-request.php', 'loan-details.php', 'outstanding-amount.php']],
-            ['label' => 'Reports',     'href' => 'daily-report.php',         'icon' => 'report',    'match' => ['daily-report.php', 'daily-report2.php', 'agent-report.php', 'client-report.php']],
-            ['label' => 'Account',     'href' => 'profile.php',              'icon' => 'user',      'match' => ['profile.php', 'change-password.php']],
+            ['label' => 'Dashboard',     'href' => 'userwelcome.php',  'icon' => 'dashboard', 'match' => ['userwelcome.php']],
+            ['label' => 'Deposits',      'href' => 'deposit.php',      'icon' => 'funds',     'match' => ['deposit.php', 'add-deposit.php']],
+            ['label' => 'Branches',      'href' => 'branch.php',       'icon' => 'branch',    'match' => ['branch.php', 'add-branch.php', 'edit-branch.php']],
+            ['label' => 'Branch Admins', 'href' => 'admin.php',        'icon' => 'users',     'match' => ['admin.php', 'add-admin.php']],
+            ['label' => 'Loans',         'href' => 'loan-request.php', 'icon' => 'loan',      'match' => ['loan-request.php', 'loan-details.php', 'outstanding-amount.php']],
+            ['label' => 'Reports',       'href' => 'daily-report.php', 'icon' => 'report',    'match' => ['daily-report.php', 'daily-report2.php', 'agent-report.php', 'client-report.php']],
+            ['label' => 'Support',       'href' => 'support.php',      'icon' => 'support',   'match' => ['support.php']],
+            ['label' => 'Account',       'href' => 'profile.php',      'icon' => 'user',      'match' => ['profile.php', 'change-password.php']],
         ],
         'agent' => [
             ['label' => 'Dashboard',     'href' => 'userwelcome.php',     'icon' => 'home',    'match' => ['userwelcome.php']],
@@ -74,7 +75,9 @@ function ff_get_menu_items(string $role): array
             ['label' => 'Loans',         'href' => 'loan.php',            'icon' => 'loan',    'match' => ['loan.php', 'request-loan.php', 'view-loan.php']],
             ['label' => 'Collections',   'href' => 'collection.php',      'icon' => 'collect', 'match' => ['collection.php', 'daily-collection.php']],
             ['label' => 'Past Collect',  'href' => 'past-collection.php', 'icon' => 'funds',   'match' => ['past-collection.php']],
+            ['label' => 'Fine Requests', 'href' => 'fine-request.php',    'icon' => 'fine',    'match' => ['fine-request.php']],
             ['label' => 'Cash Handover', 'href' => 'cash-handover.php',   'icon' => 'funds',   'match' => ['cash-handover.php']],
+            ['label' => 'Support',       'href' => 'support.php',         'icon' => 'support', 'match' => ['support.php']],
             ['label' => 'Account',       'href' => 'agent-profile.php',   'icon' => 'user',    'match' => ['agent-profile.php', 'change-password.php']],
         ],
         default => [
@@ -114,7 +117,7 @@ function ff_render_sidebar(string $role): void
             if (isset($item['group'])): ?>
                 <div class="ff-nav-group"><?= htmlspecialchars($item['group']) ?></div>
             <?php continue; endif;
-            if ($role === 'admin' && empty($GLOBALS['isSuperAdmin']) && in_array($item['href'], ['partner.php', 'admin.php'], true)) {
+            if ($role === 'admin' && empty($GLOBALS['isSuperAdmin']) && in_array($item['href'], ['partner.php', 'admin.php', 'audit-log.php'], true)) {
                 continue;
             }
             $active = in_array($current, $item['match'], true) ? ' active' : '';

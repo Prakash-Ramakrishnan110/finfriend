@@ -1,25 +1,43 @@
 <?php
 include("admin-session-header.php");
-ff_deny_access($db_class, $utype, (int)$uid, 'Only Super Admin can manage Admin users.');
 
+$ownBranchIds = ff_partner_branch_ids($db_class, (int)$uid);
 $statusMsg = '';
 $alertType = 'success';
 
 if (isset($_GET['delete']) && $_GET['delete'] !== '') {
-    $db_class->prepareAndExecute("UPDATE admin SET users_active_sts = 'N' WHERE md5(admin_id) = ?", [(string)$_GET['delete']]);
-    $statusMsg = "Admin user deactivated.";
+    $targetRow = $db_class->fetchOnePrepared("SELECT admin_id, branch_id, users_type FROM admin WHERE md5(admin_id) = ? LIMIT 1", [(string)$_GET['delete']]);
+    if ($targetRow === null || strcasecmp((string)$targetRow['users_type'], 'Admin') !== 0 || !in_array((int)$targetRow['branch_id'], $ownBranchIds, true)) {
+        ff_deny_access($db_class, $utype, (int)$uid, 'Cannot deactivate Super Admin or an Admin outside your branches.', 'admin', $targetRow ? (int)$targetRow['admin_id'] : null);
+    }
+    $db_class->prepareAndExecute("UPDATE admin SET users_active_sts = 'N' WHERE admin_id = ?", [(int)$targetRow['admin_id']]);
+    ff_audit_log($db_class, $utype, (int)$uid, 'branch_admin_deactivated', 'admin', (int)$targetRow['admin_id'], ['branch_id' => (int)$targetRow['branch_id']]);
+    $statusMsg = "Branch Admin deactivated.";
     $alertType = 'error';
 } elseif (isset($_GET['act']) && $_GET['act'] !== '') {
-    $db_class->prepareAndExecute("UPDATE admin SET users_active_sts = 'Y' WHERE md5(admin_id) = ?", [(string)$_GET['act']]);
-    $statusMsg = "Admin user activated.";
+    $targetRow = $db_class->fetchOnePrepared("SELECT admin_id, branch_id, users_type FROM admin WHERE md5(admin_id) = ? LIMIT 1", [(string)$_GET['act']]);
+    if ($targetRow === null || strcasecmp((string)$targetRow['users_type'], 'Admin') !== 0 || !in_array((int)$targetRow['branch_id'], $ownBranchIds, true)) {
+        ff_deny_access($db_class, $utype, (int)$uid, 'Cannot activate Super Admin or an Admin outside your branches.', 'admin', $targetRow ? (int)$targetRow['admin_id'] : null);
+    }
+    $db_class->prepareAndExecute("UPDATE admin SET users_active_sts = 'Y' WHERE admin_id = ?", [(int)$targetRow['admin_id']]);
+    ff_audit_log($db_class, $utype, (int)$uid, 'branch_admin_activated', 'admin', (int)$targetRow['admin_id'], ['branch_id' => (int)$targetRow['branch_id']]);
+    $statusMsg = "Branch Admin activated.";
 } elseif (isset($_GET['status']) && $_GET['status'] !== '') {
     $statusMsg = (string)$_GET['status'];
 }
 
-$admins = $db_class->fetchAllPrepared(
-    "SELECT admin_id, users_contact_name, users_contact_mobileno, users_email_id, users_address, users_login_username, users_active_sts, users_type
-     FROM admin ORDER BY admin_id DESC"
-);
+$admins = [];
+if (count($ownBranchIds) > 0) {
+    $ph = implode(',', array_fill(0, count($ownBranchIds), '?'));
+    $admins = $db_class->fetchAllPrepared(
+        "SELECT a.admin_id, a.users_contact_name, a.users_contact_mobileno, a.users_email_id, a.users_address, a.users_login_username, a.users_active_sts, a.users_type, b.name AS branch_name
+         FROM admin a
+         LEFT JOIN branch b ON b.branch_id = a.branch_id
+         WHERE a.branch_id IN ($ph) AND a.users_type = 'Admin'
+         ORDER BY a.admin_id DESC",
+        $ownBranchIds
+    );
+}
 ?>
 <!doctype html>
 <html lang="en" dir="ltr">

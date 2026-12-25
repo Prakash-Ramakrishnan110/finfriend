@@ -410,8 +410,8 @@ class _PassbookShellState extends State<PassbookShell> {
   @override
   Widget build(BuildContext context) {
     final titles = _isTa
-        ? ['தேவசேனா', 'பணம் செலுத்து', 'ரசீதுகள்', 'மேலும்']
-        : ['Devasena', 'Pay', 'Receipts', 'More'];
+        ? ['தேவசேனா', 'கடன்', 'பணம் செலுத்து', 'ரசீதுகள்', 'மேலும்']
+        : ['Devasena', 'Loan', 'Pay', 'Receipts', 'More'];
     return Scaffold(
       appBar: AppBar(
         title: Row(
@@ -449,6 +449,7 @@ class _PassbookShellState extends State<PassbookShell> {
                   index: _tab,
                   children: [
                     _buildHomeTab(),
+                    _buildLoanTab(),
                     _buildPayTab(),
                     _buildReceiptsTab(),
                     _buildMoreTab(),
@@ -462,6 +463,7 @@ class _PassbookShellState extends State<PassbookShell> {
         onTap: (i) => setState(() => _tab = i),
         items: [
           BottomNavigationBarItem(icon: const Icon(Icons.home_outlined), label: _isTa ? 'முகப்பு' : 'Home'),
+          BottomNavigationBarItem(icon: const Icon(Icons.account_balance_wallet_outlined), label: _isTa ? 'கடன்' : 'Loan'),
           BottomNavigationBarItem(icon: const Icon(Icons.qr_code_2), label: _isTa ? 'செலுத்து' : 'Pay'),
           BottomNavigationBarItem(icon: const Icon(Icons.receipt_long_outlined), label: _isTa ? 'ரசீதுகள்' : 'Receipts'),
           BottomNavigationBarItem(icon: const Icon(Icons.menu), label: _isTa ? 'மேலும்' : 'More'),
@@ -484,6 +486,8 @@ class _PassbookShellState extends State<PassbookShell> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          _buildStatusTrackerCard(),
+          const SizedBox(height: 12),
           if (loan != null && balance > 0)
             Container(
               margin: const EdgeInsets.only(bottom: 12),
@@ -586,7 +590,7 @@ class _PassbookShellState extends State<PassbookShell> {
                 ),
                 const SizedBox(height: 10),
                 ElevatedButton(
-                  onPressed: () => setState(() => _tab = 1),
+                  onPressed: () => setState(() => _tab = 2),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: DevasenaColors.brandRed,
                     foregroundColor: Colors.white,
@@ -638,7 +642,7 @@ class _PassbookShellState extends State<PassbookShell> {
                   children: [
                     Text(_isTa ? 'சமீபத்திய கட்டணங்கள்' : 'Recent Payments', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
                     InkWell(
-                      onTap: () => setState(() => _tab = 2),
+                      onTap: () => setState(() => _tab = 3),
                       child: const Text('View All →', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: DevasenaColors.brandRed)),
                     ),
                   ],
@@ -676,6 +680,185 @@ class _PassbookShellState extends State<PassbookShell> {
         Text(k, style: const TextStyle(color: DevasenaColors.muted, fontSize: 13)),
         Text(v, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
       ],
+    );
+  }
+
+  Widget _buildStatusTrackerCard() {
+    final st = (_data['status'] ?? 'new').toString();
+    final steps = [
+      {'key': 'request', 'label': _isTa ? 'கோரிக்கை' : 'Request'},
+      {'key': 'kyc', 'label': 'KYC'},
+      {'key': 'approved', 'label': _isTa ? 'ஒப்புதல்' : 'Approved'},
+      {'key': 'active', 'label': _isTa ? 'செயலில்' : 'Active'},
+      {'key': 'closed', 'label': _isTa ? 'முடிந்தது' : 'Closed'},
+    ];
+    int activeStep = 0;
+    if (st == 'kyc_incomplete' || st == 'under_review' || st == 'kyc_rejected') {
+      activeStep = 1;
+    } else if (st == 'kyc_approved' || st == 'loan_requested') {
+      activeStep = 2;
+    } else if (st == 'loan_active') {
+      activeStep = 3;
+    } else if (st == 'fully_paid') {
+      activeStep = 4;
+    }
+    final isRejected = st == 'kyc_rejected';
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: DevasenaColors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: DevasenaColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                _isTa ? 'கணக்கு நிலை' : 'Account Progress',
+                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+              ),
+              Text(
+                isRejected ? 'KYC Attention Needed' : steps[activeStep]['label']!,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: isRejected ? DevasenaColors.danger : DevasenaColors.brandRed,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: steps.asMap().entries.map((entry) {
+              final i = entry.key;
+              final done = i <= activeStep && !(isRejected && i == 1);
+              final err = isRejected && i == 1;
+              return Expanded(
+                child: Column(
+                  children: [
+                    Container(
+                      height: 6,
+                      margin: const EdgeInsets.symmetric(horizontal: 2),
+                      decoration: BoxDecoration(
+                        color: err
+                            ? DevasenaColors.danger
+                            : (done ? DevasenaColors.success : DevasenaColors.border),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      entry.value['label']!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: done || err ? FontWeight.w700 : FontWeight.w500,
+                        color: err
+                            ? DevasenaColors.danger
+                            : (done ? DevasenaColors.black : DevasenaColors.muted),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLoanTab() {
+    final loan = _loan;
+    final paid = ((loan?['paid'] ?? 0) as num).toDouble();
+    final balance = ((loan?['balance'] ?? 0) as num).toDouble();
+    final fine = ((loan?['fine'] ?? 0) as num).toDouble();
+    final status = (_data['status'] ?? 'new').toString();
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: DevasenaColors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: DevasenaColors.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(_isTa ? 'கடன் விவரம்' : 'Loan Status & Schedule', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                const Divider(height: 18),
+                _summaryRow('Status', status.replaceAll('_', ' ').toUpperCase()),
+                const SizedBox(height: 8),
+                _summaryRow('Disbursed Amount', '₹${((loan?['disbursed_amount'] ?? 0) as num).toStringAsFixed(0)}'),
+                const SizedBox(height: 8),
+                _summaryRow('Paid', '₹${paid.toStringAsFixed(0)}'),
+                const SizedBox(height: 8),
+                _summaryRow('Remaining Balance', '₹${balance.toStringAsFixed(0)}'),
+                const SizedBox(height: 8),
+                _summaryRow('Overdue Fine', '₹${fine.toStringAsFixed(0)}'),
+                if (loan != null && loan['next_due_date'] != null) ...[
+                  const SizedBox(height: 8),
+                  _summaryRow('Next Due Date', loan['next_due_date'].toString()),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          const Text('Repayment Schedule', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+          const SizedBox(height: 8),
+          if (_schedule.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: DevasenaColors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: DevasenaColors.border),
+              ),
+              child: const Text('No active loan schedule yet.', style: TextStyle(color: DevasenaColors.muted)),
+            )
+          else
+            ..._schedule.asMap().entries.map((entry) {
+              final idx = entry.key + 1;
+              final s = entry.value;
+              final isPaid = s['status'] == 'Paid';
+              final sFine = ((s['fine'] ?? 0) as num).toDouble();
+              return Card(
+                color: DevasenaColors.white,
+                child: ListTile(
+                  title: Text('Installment #$idx • ${s['due_date']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(
+                    'Base: ₹${s['amount']}${sFine > 0 ? ' + Fine: ₹${sFine.toStringAsFixed(0)}' : ''} • Total: ₹${s['total']}',
+                  ),
+                  trailing: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: isPaid ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      isPaid ? 'Paid' : 'Pending',
+                      style: TextStyle(
+                        color: isPaid ? DevasenaColors.success : const Color(0xFF92400E),
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }),
+        ],
+      ),
     );
   }
 
@@ -857,20 +1040,81 @@ class _PassbookShellState extends State<PassbookShell> {
     final paid = ((_loan?['paid'] ?? 0) as num).toDouble();
     final balance = ((_loan?['balance'] ?? 0) as num).toDouble();
     final paidCount = _schedule.where((e) => e['status'] == 'Paid').length;
+    final noDuesEligible = _data['no_dues_eligible'] == true;
+    final receipts = (_data['receipts'] is List) ? List<Map<String, dynamic>>.from(_data['receipts']) : <Map<String, dynamic>>[];
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        if (noDuesEligible) ...[
+          Container(
+            padding: const EdgeInsets.all(16),
+            margin: const EdgeInsets.only(bottom: 14),
+            decoration: BoxDecoration(
+              color: const Color(0xFFDCFCE7),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFF86EFAC)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.verified, color: DevasenaColors.success, size: 20),
+                    SizedBox(width: 8),
+                    Text('No Dues Certificate Available', style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF166534))),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'All installments and fines for ${_profile['name'] ?? 'your account'} are fully paid (₹0 balance).',
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF166534)),
+                ),
+                const SizedBox(height: 10),
+                ElevatedButton.icon(
+                  onPressed: () => showDialog(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: const Text('No Dues Certificate'),
+                      content: Text(
+                        'This confirms that ${_profile['name'] ?? 'Customer'} (+91 ${_profile['mobileno'] ?? ''}) has cleared all loan installments and applicable fines with Devasena (${_profile['branch_name'] ?? 'Main Branch'}). Current balance: ₹0.00.',
+                      ),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+                      ],
+                    ),
+                  ),
+                  icon: const Icon(Icons.description_outlined, size: 16),
+                  label: const Text('View No Dues Certificate'),
+                  style: ElevatedButton.styleFrom(backgroundColor: DevasenaColors.success, foregroundColor: Colors.white),
+                ),
+              ],
+            ),
+          ),
+        ],
         Row(
           children: [
             _miniStatCard('PAID', '₹${paid.toStringAsFixed(0)}', DevasenaColors.success),
             const SizedBox(width: 8),
             _miniStatCard('BALANCE', '₹${balance.toStringAsFixed(0)}', DevasenaColors.black),
             const SizedBox(width: 8),
-            _miniStatCard('RECEIPTS', '$paidCount', DevasenaColors.blue),
+            _miniStatCard('RECEIPTS', '${receipts.isNotEmpty ? receipts.length : paidCount}', DevasenaColors.blue),
           ],
         ),
         const SizedBox(height: 14),
+        if (receipts.isNotEmpty) ...[
+          const Text('Official Payment Receipts', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+          const SizedBox(height: 8),
+          ...receipts.map((r) => Card(
+                color: DevasenaColors.white,
+                child: ListTile(
+                  title: Text('Receipt #${r['loan_collection_id']} • ₹${r['total_amount']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text('Paid on ${r['loan_paid_date']} via ${r['loan_payment_type']}'),
+                  trailing: const Icon(Icons.check_circle, color: DevasenaColors.success),
+                ),
+              )),
+          const SizedBox(height: 14),
+        ],
         if (_proofs.isNotEmpty) ...[
           const Text('Recent App Payment Submissions', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
           const SizedBox(height: 8),
@@ -929,13 +1173,61 @@ class _PassbookShellState extends State<PassbookShell> {
     );
   }
 
+  String _kycStatusLabel(String code) {
+    if (code == 'Y') return 'Approved';
+    if (code == 'R') return 'Rejected';
+    return 'Pending';
+  }
+
   Widget _buildMoreTab() {
     final wa = (_cfg['whatsapp_number'] ?? '917418132954').toString();
     final phone = (_cfg['support_phone'] ?? '7418132954').toString();
+    final kyc = (_data['kyc_details'] is Map) ? Map<String, dynamic>.from(_data['kyc_details']) : <String, dynamic>{};
+    final rejReason = (kyc['rejection_reason'] ?? '').toString();
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        Container(
+          padding: const EdgeInsets.all(14),
+          margin: const EdgeInsets.only(bottom: 12),
+          decoration: BoxDecoration(
+            color: DevasenaColors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: DevasenaColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('KYC Status (View Only)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+              const SizedBox(height: 8),
+              _summaryRow('Aadhaar', _kycStatusLabel((kyc['aadhaar_status'] ?? 'P').toString())),
+              const SizedBox(height: 4),
+              _summaryRow('PAN Card', _kycStatusLabel((kyc['pan_status'] ?? 'P').toString())),
+              const SizedBox(height: 4),
+              _summaryRow('Bank Account', _kycStatusLabel((kyc['bank_status'] ?? 'P').toString())),
+              if (rejReason.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEE2E2),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    rejReason,
+                    style: const TextStyle(fontSize: 12, color: DevasenaColors.danger, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 8),
+              const Text(
+                'KYC uploads are handled at the office. Please contact your branch or assigned agent for any KYC updates.',
+                style: TextStyle(fontSize: 11, color: DevasenaColors.muted),
+              ),
+            ],
+          ),
+        ),
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(

@@ -1,6 +1,7 @@
 <?php
 include("admin-session-header.php");
-require_once("../library/audit_helper.php");
+require_once("../library/support_helper.php");
+ff_ensure_support_ticket_columns($db_class);
 
 $msg = '';
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
@@ -9,21 +10,55 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $reply = trim((string)($_POST['admin_reply'] ?? ''));
 
     if ($tid > 0) {
-        $db_class->prepareAndExecute(
-            "UPDATE support_tickets SET status = ?, admin_reply = ? WHERE ticket_id = ?",
-            [$status, $reply, $tid]
-        );
-        ff_audit_log($db_class, $utype, (int)$uid, 'ticket_updated', 'support_ticket', $tid, ['status' => $status]);
-        $msg = "Ticket #$tid updated.";
+        if ($isSuperAdmin) {
+            $allowed = $db_class->fetchOnePrepared("SELECT ticket_id FROM support_tickets WHERE ticket_id = ?", [$tid]);
+        } else {
+            $allowed = $db_class->fetchOnePrepared(
+                "SELECT st.ticket_id
+                 FROM support_tickets st
+                 LEFT JOIN customer c ON st.sender_type = 'customer' AND c.customer_id = st.customer_id
+                 LEFT JOIN agent ag ON st.sender_type = 'agent' AND ag.agent_id = st.sender_id
+                 WHERE st.ticket_id = ?
+                   AND (
+                     st.branch_id = ?
+                     OR c.branch_id = ?
+                     OR ag.branch_id = ?
+                     OR (st.sender_type = 'partner' AND EXISTS (SELECT 1 FROM branch b WHERE b.created_by = 'partner' AND b.created_by_id = st.sender_id AND b.branch_id = ?))
+                   )",
+                [$tid, $admin_branch_id, $admin_branch_id, $admin_branch_id, $admin_branch_id]
+            );
+        }
+        if ($allowed) {
+            $db_class->prepareAndExecute(
+                "UPDATE support_tickets SET status = ?, admin_reply = ? WHERE ticket_id = ?",
+                [$status, $reply, $tid]
+            );
+            ff_audit_log($db_class, $utype, (int)$uid, 'ticket_updated', 'support_ticket', $tid, ['status' => $status]);
+            $msg = "Ticket #$tid updated.";
+        }
     }
 }
 
-$tickets = $db_class->fetchAllPrepared(
-    "SELECT st.*, c.name AS customer_name, c.mobileno
-     FROM support_tickets st
-     LEFT JOIN customer c ON c.customer_id = st.customer_id
-     ORDER BY st.ticket_id DESC LIMIT 100"
-);
+$ticketSql = "SELECT st.*,
+                     c.name AS customer_name, c.mobileno AS customer_mobile,
+                     ag.name AS agent_name, ag.mobileno AS agent_mobile,
+                     pt.name AS partner_name, pt.mobileno AS partner_mobile
+              FROM support_tickets st
+              LEFT JOIN customer c ON st.sender_type = 'customer' AND c.customer_id = st.customer_id
+              LEFT JOIN agent ag ON st.sender_type = 'agent' AND ag.agent_id = st.sender_id
+              LEFT JOIN partner pt ON st.sender_type = 'partner' AND pt.partner_id = st.sender_id";
+$ticketParams = [];
+if (!$isSuperAdmin) {
+    $ticketSql .= " WHERE (
+        st.branch_id = ?
+        OR c.branch_id = ?
+        OR ag.branch_id = ?
+        OR (st.sender_type = 'partner' AND EXISTS (SELECT 1 FROM branch b WHERE b.created_by = 'partner' AND b.created_by_id = st.sender_id AND b.branch_id = ?))
+    )";
+    $ticketParams = [$admin_branch_id, $admin_branch_id, $admin_branch_id, $admin_branch_id];
+}
+$ticketSql .= " ORDER BY st.ticket_id DESC LIMIT 100";
+$tickets = $db_class->fetchAllPrepared($ticketSql, $ticketParams);
 $deletions = $db_class->fetchAllPrepared(
     "SELECT adr.*, c.name AS customer_name, c.mobileno
      FROM account_deletion_requests adr
@@ -49,22 +84,35 @@ $deletions = $db_class->fetchAllPrepared(
         <?php endif; ?>
 
         <section class="ff-card" style="margin-bottom:16px;">
-          <h2 style="margin:0 0 12px; font-size:16px; font-weight:700;">Customer Support Tickets (<?= count($tickets) ?>)</h2>
+          <h2 style="margin:0 0 12px; font-size:16px; font-weight:700;">Support Tickets (Customer, Partner &amp; Agent — <?= count($tickets) ?>)</h2>
           <?php if (count($tickets) === 0): ?>
             <div class="ff-state ff-state-empty">No support tickets submitted yet.</div>
           <?php else: ?>
             <div class="ff-table-wrap">
               <table class="ff-table">
-                <thead><tr><th>ID</th><th>Customer</th><th>Subject &amp; Message</th><th>Status</th><th>Reply &amp; Save</th></tr></thead>
+                <thead><tr><th>ID</th><th>Sender</th><th>Subject &amp; Message</th><th>Status</th><th>Reply &amp; Save</th></tr></thead>
                 <tbody>
                   <?php foreach ($tickets as $t):
                       $badge = $t['status'] === 'resolved' ? 'ff-badge-success' : ($t['status'] === 'in_progress' ? 'ff-badge-warning' : 'ff-badge-danger');
+                      $senderType = (string)($t['sender_type'] ?? 'customer');
+                      $senderLabel = ucfirst($senderType);
+                      if ($senderType === 'agent') {
+                          $senderName = (string)($t['agent_name'] ?? 'Agent #' . (int)($t['sender_id'] ?? 0));
+                          $senderMobile = (string)($t['agent_mobile'] ?? '-');
+                      } elseif ($senderType === 'partner') {
+                          $senderName = (string)($t['partner_name'] ?? 'Partner #' . (int)($t['sender_id'] ?? 0));
+                          $senderMobile = (string)($t['partner_mobile'] ?? '-');
+                      } else {
+                          $senderName = (string)($t['customer_name'] ?? 'Customer');
+                          $senderMobile = (string)($t['customer_mobile'] ?? '-');
+                      }
                   ?>
                     <tr>
                       <td data-label="ID">#<?= (int)$t['ticket_id'] ?></td>
-                      <td data-label="Customer">
-                        <strong><?= htmlspecialchars((string)($t['customer_name'] ?? 'Customer')) ?></strong><br>
-                        <small style="color:var(--ff-muted);"><?= htmlspecialchars((string)($t['mobileno'] ?? '-')) ?></small>
+                      <td data-label="Sender">
+                        <span class="ff-badge ff-badge-info" style="margin-bottom:4px; display:inline-block;"><?= htmlspecialchars($senderLabel) ?></span><br>
+                        <strong><?= htmlspecialchars($senderName) ?></strong><br>
+                        <small style="color:var(--ff-muted);"><?= htmlspecialchars($senderMobile) ?></small>
                       </td>
                       <td data-label="Subject">
                         <strong><?= htmlspecialchars((string)$t['subject']) ?></strong><br>

@@ -1,5 +1,6 @@
 <?php
 include("admin-session-header.php");
+ff_require_super_admin($isSuperAdmin, $db_class, $utype, $uid);
 
 $logs = $db_class->fetchAllPrepared(
     "SELECT audit_id, actor_type, actor_id, action, entity_type, entity_id, details_json, ip_address, created_at
