@@ -4,9 +4,12 @@ require_once __DIR__ . '/_bootstrap.php';
 $cid = ff_require_customer_token($db_class);
 
 $customer = $db_class->fetchOnePrepared(
-    "SELECT customer_id, name, mobileno, email_id, address, pincode, bank_name, bank_ac_no, bank_ifsc_code, pan_card_no, aadhar_card_no,
-            aadhar_card_verification_status, bank_verification_status, pan_verification_status
-     FROM customer WHERE customer_id = ? LIMIT 1",
+    "SELECT c.customer_id, c.name, c.mobileno, c.email_id, c.address, c.pincode, c.bank_name, c.bank_ac_no, c.bank_ifsc_code, c.pan_card_no, c.aadhar_card_no,
+            c.aadhar_card_verification_status, c.bank_verification_status, c.pan_verification_status,
+            COALESCE(b.name, 'Main Branch') AS branch_name
+     FROM customer c
+     LEFT JOIN branch b ON b.branch_id = c.branch_id
+     WHERE c.customer_id = ? LIMIT 1",
     [$cid]
 );
 if ($customer === null) {
@@ -118,11 +121,31 @@ if ($activeLoan !== null) {
 $pref = $db_class->fetchOnePrepared("SELECT language, non_essential_opt_out FROM notification_preferences WHERE customer_id = ? LIMIT 1", [$cid]);
 $aadhaarDigits = preg_replace('/\D+/', '', (string)$customer['aadhar_card_no']);
 
+$pendingProofs = [];
+try {
+    $pendingProofs = $db_class->fetchAllPrepared(
+        "SELECT id, schedule_id, method, amount, utr_or_ref, status, created_at FROM payment_proofs WHERE customer_id = ? ORDER BY id DESC LIMIT 10",
+        [$cid]
+    );
+} catch (Throwable $e) {
+    $pendingProofs = [];
+}
+
+$rzpKey = ff_env('RAZORPAY_KEY_ID', '');
+
 ff_json_out([
     'ok' => true,
     'status' => $status,
     'kyc_percent' => $kycPercent,
     'rejected_docs' => $rejected,
+    'app_config' => [
+        'upi_id' => ff_env('DEVASENA_UPI_ID', 'devasena@upi'),
+        'whatsapp_number' => ff_env('DEVASENA_WHATSAPP', '917418132954'),
+        'support_phone' => ff_env('DEVASENA_SUPPORT_PHONE', '7418132954'),
+        'razorpay_enabled' => $rzpKey !== '',
+        'razorpay_mode' => strpos($rzpKey, 'rzp_live_') === 0 ? 'live' : 'test',
+    ],
+    'payment_proofs' => $pendingProofs,
     'offer' => [
         'principal' => LoanCalculator::DEFAULT_UNIT_AMOUNT,
         'interest' => LoanCalculator::calculateScheduledInterest(),
@@ -142,6 +165,7 @@ ff_json_out([
         'email_id' => (string)$customer['email_id'],
         'address' => (string)$customer['address'],
         'pincode' => (string)$customer['pincode'],
+        'branch_name' => (string)($customer['branch_name'] ?? 'Main Branch'),
         'aadhaar_masked' => strlen($aadhaarDigits) >= 4 ? 'XXXX-XXXX-' . substr($aadhaarDigits, -4) : '-',
         'pan' => (string)$customer['pan_card_no'],
         'bank_name' => (string)$customer['bank_name'],

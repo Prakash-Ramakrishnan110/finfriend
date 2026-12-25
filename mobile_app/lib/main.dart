@@ -1,19 +1,34 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'api_client.dart';
 
 void main() {
   runApp(const FinFriendApp());
 }
 
-class FinFriendColors {
+class DevasenaColors {
   static const brandRed = Color(0xFFFD1717);
   static const black = Color(0xFF111111);
   static const bg = Color(0xFFF5F6F8);
   static const white = Color(0xFFFFFFFF);
-  static const success = Color(0xFF16A34A);
-  static const warning = Color(0xFFD97706);
-  static const danger = Color(0xFFDC2626);
   static const muted = Color(0xFF6B7280);
+  static const border = Color(0xFFE5E7EB);
+  static const success = Color(0xFF16A34A);
+  static const warning = Color(0xFFF59E0B);
+  static const danger = Color(0xFFDC2626);
+  static const blue = Color(0xFF2563EB);
+}
+
+class NativeLauncher {
+  static const _ch = MethodChannel('devasena/launcher');
+  static Future<bool> openUrl(String url) async {
+    try {
+      final res = await _ch.invokeMethod<bool>('openUrl', {'url': url});
+      return res ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
 }
 
 class FinFriendApp extends StatelessWidget {
@@ -26,64 +41,80 @@ class FinFriendApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        scaffoldBackgroundColor: FinFriendColors.bg,
-        colorScheme: ColorScheme.fromSeed(seedColor: FinFriendColors.brandRed),
+        scaffoldBackgroundColor: DevasenaColors.bg,
+        colorScheme: ColorScheme.fromSeed(seedColor: DevasenaColors.brandRed),
         appBarTheme: const AppBarTheme(
-          backgroundColor: FinFriendColors.white,
-          foregroundColor: FinFriendColors.black,
+          backgroundColor: DevasenaColors.white,
+          foregroundColor: DevasenaColors.black,
           elevation: 0,
         ),
       ),
-      home: const LoginScreen(),
+      home: const AuthScreen(),
     );
   }
 }
 
-class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+class AuthScreen extends StatefulWidget {
+  const AuthScreen({super.key});
 
   @override
-  State<LoginScreen> createState() => _LoginScreenState();
+  State<AuthScreen> createState() => _AuthScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
-  final _nameCtrl = TextEditingController();
+class _AuthScreenState extends State<AuthScreen> {
   final _mobileCtrl = TextEditingController();
-  final _waCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
-  bool _isSignUp = false;
-  bool _loading = false;
+  final _urlCtrl = TextEditingController(text: ApiClient.baseUrl);
   bool _obscure = true;
+  bool _loading = false;
+  bool _showServer = false;
   String? _error;
+
+  static const String _defaultWhatsapp = '917418132954';
 
   Future<void> _submit() async {
     setState(() {
-      _loading = true;
       _error = null;
+      _loading = true;
     });
-    final res = _isSignUp
-        ? await ApiClient.post('register.php', {
-            'name': _nameCtrl.text.trim(),
-            'mobile': _mobileCtrl.text.trim(),
-            'whatsapp_no': _waCtrl.text.trim(),
-            'password': _passCtrl.text,
-          })
-        : await ApiClient.post('login.php', {
-            'mobile': _mobileCtrl.text.trim(),
-            'password': _passCtrl.text,
-          });
-    if (!mounted) return;
-    setState(() => _loading = false);
-    if (res['ok'] == true && res['token'] != null) {
-      ApiClient.token = res['token'] as String;
-      final termsAccepted = res['terms_accepted'] == true;
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
-          builder: (_) => termsAccepted ? const MainShell() : const TermsScreen(),
-        ),
+    ApiClient.baseUrl = _urlCtrl.text.trim();
+    try {
+      final mobile = _mobileCtrl.text.trim();
+      final password = _passCtrl.text;
+      if (mobile.length != 10 || password.isEmpty) {
+        setState(() {
+          _error = 'Enter your 10-digit mobile number and password.';
+          _loading = false;
+        });
+        return;
+      }
+      final res = await ApiClient.post('login.php', {
+        'mobile': mobile,
+        'password': password,
+      });
+      if (res['ok'] == true && res['token'] != null) {
+        ApiClient.token = res['token'].toString();
+        if (!mounted) return;
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const PassbookShell()),
+        );
+      } else {
+        setState(() => _error = (res['error'] ?? 'Login failed').toString());
+      }
+    } catch (e) {
+      setState(() => _error = 'Network error: $e');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _openWhatsappSignup() async {
+    final msg = Uri.encodeComponent('Hi Devasena team, I am a new customer and would like to request a Customer Passbook account.');
+    final ok = await NativeLauncher.openUrl('https://wa.me/$_defaultWhatsapp?text=$msg');
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please contact +91 74181 32954 on WhatsApp to register.')),
       );
-    } else {
-      setState(() => _error = (res['error'] ?? (_isSignUp ? 'Sign up failed' : 'Login failed')).toString());
     }
   }
 
@@ -94,127 +125,129 @@ class _LoginScreenState extends State<LoginScreen> {
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(20),
-            child: Container(
+            child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: FinFriendColors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFE5E7EB)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Image.asset('assets/finfriend-logo.png', height: 76, fit: BoxFit.contain),
-                  ),
-                  const SizedBox(height: 6),
-                  const Center(
-                    child: Text('Customer App', style: TextStyle(fontSize: 13, color: FinFriendColors.muted, fontWeight: FontWeight.w600)),
-                  ),
-                  const SizedBox(height: 18),
-                  Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: FinFriendColors.bg,
-                      borderRadius: BorderRadius.circular(10),
+              child: Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  color: DevasenaColors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: DevasenaColors.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Image.asset('assets/finfriend-logo.png', height: 78, fit: BoxFit.contain),
                     ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: GestureDetector(
-                            onTap: () => setState(() { _isSignUp = false; _error = null; }),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              decoration: BoxDecoration(
-                                color: !_isSignUp ? FinFriendColors.black : Colors.transparent,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              alignment: Alignment.center,
-                              child: Text('Sign In', style: TextStyle(fontWeight: FontWeight.w700, color: !_isSignUp ? FinFriendColors.white : FinFriendColors.muted)),
-                            ),
-                          ),
+                    const SizedBox(height: 6),
+                    const Center(
+                      child: Text(
+                        'Customer Passbook',
+                        style: TextStyle(fontSize: 13, color: DevasenaColors.muted, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    if (_error != null) ...[
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEE2E2),
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                        Expanded(
-                          child: GestureDetector(
-                            onTap: () => setState(() { _isSignUp = true; _error = null; }),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              decoration: BoxDecoration(
-                                color: _isSignUp ? FinFriendColors.black : Colors.transparent,
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              alignment: Alignment.center,
-                              child: Text('Sign Up', style: TextStyle(fontWeight: FontWeight.w700, color: _isSignUp ? FinFriendColors.white : FinFriendColors.muted)),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  if (_error != null)
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      margin: const EdgeInsets.only(bottom: 14),
-                      decoration: BoxDecoration(color: const Color(0xFFFEE2E2), borderRadius: BorderRadius.circular(10)),
-                      child: Text(_error!, style: const TextStyle(color: FinFriendColors.danger, fontWeight: FontWeight.w600)),
-                    ),
-                  if (_isSignUp) ...[
+                        child: Text(_error!, style: const TextStyle(color: DevasenaColors.danger, fontWeight: FontWeight.w600)),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     TextField(
-                      controller: _nameCtrl,
-                      textCapitalization: TextCapitalization.words,
-                      decoration: const InputDecoration(labelText: 'Full Name', border: OutlineInputBorder()),
-                    ),
-                    const SizedBox(height: 14),
-                  ],
-                  TextField(
-                    controller: _mobileCtrl,
-                    keyboardType: TextInputType.phone,
-                    maxLength: 10,
-                    decoration: const InputDecoration(labelText: 'Mobile Number', border: OutlineInputBorder(), counterText: ''),
-                  ),
-                  if (_isSignUp) ...[
-                    const SizedBox(height: 14),
-                    TextField(
-                      controller: _waCtrl,
+                      controller: _mobileCtrl,
                       keyboardType: TextInputType.phone,
                       maxLength: 10,
-                      decoration: const InputDecoration(labelText: 'WhatsApp Number (Optional)', border: OutlineInputBorder(), counterText: ''),
-                    ),
-                  ],
-                  const SizedBox(height: 14),
-                  TextField(
-                    controller: _passCtrl,
-                    obscureText: _obscure,
-                    decoration: InputDecoration(
-                      labelText: 'Password',
-                      border: const OutlineInputBorder(),
-                      suffixIcon: IconButton(
-                        icon: Icon(_obscure ? Icons.visibility_off : Icons.visibility),
-                        onPressed: () => setState(() => _obscure = !_obscure),
+                      decoration: const InputDecoration(
+                        labelText: 'Mobile Number',
+                        counterText: '',
+                        border: OutlineInputBorder(),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 18),
-                  SizedBox(
-                    height: 48,
-                    child: ElevatedButton(
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _passCtrl,
+                      obscureText: _obscure,
+                      decoration: InputDecoration(
+                        labelText: 'Password',
+                        border: const OutlineInputBorder(),
+                        suffixIcon: IconButton(
+                          icon: Icon(_obscure ? Icons.visibility_off : Icons.visibility),
+                          onPressed: () => setState(() => _obscure = !_obscure),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                      onPressed: _loading ? null : _submit,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: FinFriendColors.brandRed,
-                        foregroundColor: FinFriendColors.white,
+                        backgroundColor: DevasenaColors.brandRed,
+                        foregroundColor: DevasenaColors.white,
+                        minimumSize: const Size.fromHeight(48),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
-                      onPressed: _loading ? null : _submit,
-                      child: Text(
-                        _loading
-                            ? (_isSignUp ? 'Creating Account...' : 'Signing in...')
-                            : (_isSignUp ? 'Create Account & Continue' : 'Sign In'),
-                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      child: _loading
+                          ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          : const Text('Sign In', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                    ),
+                    const SizedBox(height: 18),
+                    Row(
+                      children: [
+                        const Expanded(child: Divider()),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          child: Text('NEW CUSTOMER?', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: DevasenaColors.muted)),
+                        ),
+                        const Expanded(child: Divider()),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    ElevatedButton.icon(
+                      onPressed: _openWhatsappSignup,
+                      icon: const Icon(Icons.chat_bubble_outline, size: 18),
+                      label: const Text('Request Account on WhatsApp', style: TextStyle(fontWeight: FontWeight.w700)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: DevasenaColors.success,
+                        foregroundColor: DevasenaColors.white,
+                        minimumSize: const Size.fromHeight(46),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                       ),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Our branch team will verify your details and send your login password.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 11, color: DevasenaColors.muted),
+                    ),
+                    const SizedBox(height: 10),
+                    InkWell(
+                      onTap: () => setState(() => _showServer = !_showServer),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text('Server Settings', style: TextStyle(fontSize: 11, color: DevasenaColors.muted)),
+                          Icon(_showServer ? Icons.expand_less : Icons.expand_more, size: 16, color: DevasenaColors.muted),
+                        ],
+                      ),
+                    ),
+                    if (_showServer) ...[
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _urlCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'API Base URL',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -224,207 +257,212 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 }
 
-class TermsScreen extends StatefulWidget {
-  const TermsScreen({super.key});
+class PassbookShell extends StatefulWidget {
+  const PassbookShell({super.key});
 
   @override
-  State<TermsScreen> createState() => _TermsScreenState();
+  State<PassbookShell> createState() => _PassbookShellState();
 }
 
-class _TermsScreenState extends State<TermsScreen> {
-  bool _acceptTerms = false;
-  bool _acceptKyc = false;
-  bool _acceptAlerts = true;
-  bool _saving = false;
-  String? _error;
-
-  Future<void> _continue() async {
-    if (!_acceptTerms || !_acceptKyc) {
-      setState(() => _error = 'Please accept the Terms & Conditions and KYC Consent to continue.');
-      return;
-    }
-    setState(() { _saving = true; _error = null; });
-    final res = await ApiClient.post('accept_terms.php', {
-      'accepted': true,
-      'terms_version': '1.0',
-    });
-    if (!mounted) return;
-    setState(() => _saving = false);
-    if (res['ok'] == true) {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const MainShell()),
-      );
-    } else {
-      setState(() => _error = (res['error'] ?? 'Could not save consent. Please try again.').toString());
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          children: [
-            Image.asset('assets/finfriend-icon.png', height: 28, width: 28),
-            const SizedBox(width: 8),
-            const Text('Terms & Conditions', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
-          ],
-        ),
-      ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: FinFriendColors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFE5E7EB)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(child: Image.asset('assets/finfriend-logo.png', height: 64, fit: BoxFit.contain)),
-                const SizedBox(height: 14),
-                const Text(
-                  'Before you begin your KYC and loan application, please review and accept the following:',
-                  style: TextStyle(fontSize: 14, color: FinFriendColors.muted),
-                ),
-                const SizedBox(height: 14),
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: FinFriendColors.bg,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFE5E7EB)),
-                  ),
-                  child: const Text(
-                    '1. Loan Transparency: All principal, interest, repayment schedule, and late fee terms are shown before you submit a loan request.\n'
-                    '2. Privacy & Security: Your Aadhaar, PAN, and bank details are used strictly for KYC verification and loan servicing.\n'
-                    '3. Fair Collection: Devasena never contacts your friends or family for recovery and sends reminders only during reasonable hours.',
-                    style: TextStyle(fontSize: 13, height: 1.5, color: FinFriendColors.black),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                CheckboxListTile(
-                  value: _acceptTerms,
-                  onChanged: (v) => setState(() => _acceptTerms = v ?? false),
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('I accept the Devasena Terms & Conditions and Privacy Policy *', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                ),
-                CheckboxListTile(
-                  value: _acceptKyc,
-                  onChanged: (v) => setState(() => _acceptKyc = v ?? false),
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('I consent to KYC verification of my Aadhaar, PAN, and Bank account *', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                ),
-                CheckboxListTile(
-                  value: _acceptAlerts,
-                  onChanged: (v) => setState(() => _acceptAlerts = v ?? false),
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Receive WhatsApp & SMS updates for KYC, due reminders, and receipts', style: TextStyle(fontSize: 13)),
-                ),
-                if (_error != null) ...[
-                  const SizedBox(height: 8),
-                  Text(_error!, style: const TextStyle(color: FinFriendColors.danger, fontWeight: FontWeight.w600, fontSize: 13)),
-                ],
-                const SizedBox(height: 16),
-                SizedBox(
-                  height: 48,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: FinFriendColors.brandRed,
-                      foregroundColor: FinFriendColors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
-                    onPressed: _saving ? null : _continue,
-                    child: Text(_saving ? 'Saving...' : 'Accept & Continue', style: const TextStyle(fontWeight: FontWeight.w700)),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class MainShell extends StatefulWidget {
-  const MainShell({super.key});
-
-  @override
-  State<MainShell> createState() => _MainShellState();
-}
-
-class _MainShellState extends State<MainShell> {
+class _PassbookShellState extends State<PassbookShell> {
   int _tab = 0;
   bool _loading = true;
-  bool _kycSubmitting = false;
   String? _error;
-  String? _kycError;
-  Map<String, dynamic> _home = {};
-  final _aadhaarCtrl = TextEditingController();
-  final _panCtrl = TextEditingController();
-  final _bankNameCtrl = TextEditingController();
-  final _bankAcCtrl = TextEditingController();
-  final _ifscCtrl = TextEditingController();
-  final _addressCtrl = TextEditingController();
-  final _pinCtrl = TextEditingController();
+  Map<String, dynamic> _data = {};
+
+  final _utrCtrl = TextEditingController();
+  bool _submittingPay = false;
 
   @override
   void initState() {
     super.initState();
-    _loadHome();
+    _load();
   }
 
-  Future<void> _loadHome() async {
+  Future<void> _load() async {
     setState(() {
       _loading = true;
       _error = null;
     });
-    final res = await ApiClient.get('home.php');
-    if (!mounted) return;
-    setState(() {
-      _loading = false;
+    try {
+      final res = await ApiClient.get('home.php');
       if (res['ok'] == true) {
-        _home = res;
+        setState(() => _data = res);
       } else {
-        _error = (res['error'] ?? 'Failed to load data').toString();
+        setState(() => _error = (res['error'] ?? 'Failed to load passbook').toString());
       }
-    });
+    } catch (e) {
+      setState(() => _error = 'Network error: $e');
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  bool get _isTa => (_data['language'] ?? 'en') == 'ta';
+  Map<String, dynamic> get _cfg => Map<String, dynamic>.from(_data['app_config'] ?? {});
+  Map<String, dynamic> get _profile => Map<String, dynamic>.from(_data['profile'] ?? {});
+  Map<String, dynamic>? get _loan => _data['active_loan'] is Map ? Map<String, dynamic>.from(_data['active_loan']) : null;
+  List<dynamic> get _schedule => List<dynamic>.from(_data['schedule'] ?? []);
+  List<dynamic> get _proofs => List<dynamic>.from(_data['payment_proofs'] ?? []);
+
+  Future<void> _toggleLanguage() async {
+    final nextLang = _isTa ? 'en' : 'ta';
+    await ApiClient.post('notifications.php', {'language': nextLang, 'non_essential_opt_out': _data['non_essential_opt_out'] == true});
+    _load();
+  }
+
+  double _nextDueAmount() {
+    for (final row in _schedule) {
+      if (row['status'] != 'Paid') {
+        return ((row['total'] ?? row['amount'] ?? 0) as num).toDouble();
+      }
+    }
+    return ((_loan?['balance'] ?? 0) as num).toDouble();
+  }
+
+  int _nextScheduleId() {
+    for (final row in _schedule) {
+      if (row['status'] != 'Paid') {
+        return (row['schedule_id'] ?? 0) as int;
+      }
+    }
+    return 0;
+  }
+
+  Future<void> _payViaRazorpay() async {
+    final amt = _nextDueAmount();
+    if (amt <= 0) {
+      _toast(_isTa ? 'நிலுவைத் தொகை இல்லை.' : 'No balance due.');
+      return;
+    }
+    setState(() => _submittingPay = true);
+    try {
+      final res = await ApiClient.post('payment.php', {
+        'action': 'create_razorpay_link',
+        'amount': amt,
+        'loan_disbursed_id': _loan?['loan_disbursed_id'] ?? 0,
+        'schedule_id': _nextScheduleId(),
+      });
+      if (res['ok'] != true) {
+        _toast((res['error'] ?? 'Payment error').toString());
+        return;
+      }
+      if (res['test_mode'] == true) {
+        if (!mounted) return;
+        final confirm = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Razorpay (Test Mode)'),
+            content: Text('Razorpay live keys are not added yet.\n\nSimulate an instant ₹${amt.toStringAsFixed(0)} payment?\nRef: ${res['reference_id']}'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                style: ElevatedButton.styleFrom(backgroundColor: DevasenaColors.blue, foregroundColor: Colors.white),
+                child: const Text('Simulate Pay'),
+              ),
+            ],
+          ),
+        );
+        if (confirm == true) {
+          await ApiClient.post('payment.php', {
+            'action': 'confirm_razorpay_test',
+            'amount': amt,
+            'reference_id': res['reference_id'],
+            'loan_disbursed_id': _loan?['loan_disbursed_id'] ?? 0,
+            'schedule_id': _nextScheduleId(),
+          });
+          _toast('Test Razorpay payment recorded!');
+          _load();
+        }
+      } else if (res['payment_url'] != null) {
+        await NativeLauncher.openUrl(res['payment_url'].toString());
+      }
+    } catch (e) {
+      _toast('Error: $e');
+    } finally {
+      if (mounted) setState(() => _submittingPay = false);
+    }
+  }
+
+  Future<void> _openUpiApp(double amt) async {
+    final upiId = (_cfg['upi_id'] ?? 'devasena@upi').toString();
+    final url = 'upi://pay?pa=${Uri.encodeComponent(upiId)}&pn=Devasena&am=${amt.toStringAsFixed(2)}&cu=INR&tn=${Uri.encodeComponent('Devasena Payment')}';
+    final ok = await NativeLauncher.openUrl(url);
+    if (!ok) {
+      _toast('No UPI app found. Copy UPI ID ($upiId) and pay from GPay/PhonePe.');
+    }
+  }
+
+  Future<void> _submitUtr() async {
+    final utr = _utrCtrl.text.trim();
+    final amt = _nextDueAmount();
+    if (utr.length < 8) {
+      _toast('Enter a valid 12-digit UTR / Reference number.');
+      return;
+    }
+    setState(() => _submittingPay = true);
+    try {
+      final res = await ApiClient.post('payment.php', {
+        'action': 'submit_utr',
+        'amount': amt > 0 ? amt : 1000,
+        'utr': utr,
+        'loan_disbursed_id': _loan?['loan_disbursed_id'] ?? 0,
+        'schedule_id': _nextScheduleId(),
+      });
+      if (res['ok'] == true) {
+        _utrCtrl.clear();
+        _toast((res['message'] ?? 'UTR submitted').toString());
+        _load();
+      } else {
+        _toast((res['error'] ?? 'Could not submit UTR').toString());
+      }
+    } catch (e) {
+      _toast('Error: $e');
+    } finally {
+      if (mounted) setState(() => _submittingPay = false);
+    }
+  }
+
+  void _toast(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
   @override
   Widget build(BuildContext context) {
-    final lang = (_home['language'] ?? 'en').toString();
-    final isTa = lang == 'ta';
-
+    final titles = _isTa
+        ? ['தேவசேனா', 'பணம் செலுத்து', 'ரசீதுகள்', 'மேலும்']
+        : ['Devasena', 'Pay', 'Receipts', 'More'];
     return Scaffold(
       appBar: AppBar(
         title: Row(
           children: [
-            Image.asset('assets/finfriend-icon.png', height: 28, width: 28),
+            Image.asset('assets/finfriend-icon.png', height: 26, width: 26),
             const SizedBox(width: 8),
-            Text(isTa ? 'Devasena (தமிழ்)' : 'Devasena', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+            Text(titles[_tab], style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
           ],
         ),
         actions: [
-          IconButton(icon: const Icon(Icons.refresh), onPressed: _loadHome),
+          TextButton(
+            onPressed: _toggleLanguage,
+            child: Text(_isTa ? 'EN' : 'தமிழ்', style: const TextStyle(fontWeight: FontWeight.w700, color: DevasenaColors.brandRed)),
+          ),
+          IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: CircularProgressIndicator(color: DevasenaColors.brandRed))
           : _error != null
               ? Center(
                   child: Padding(
-                    padding: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.all(24),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(_error!, textAlign: TextAlign.center),
+                        Text(_error!, style: const TextStyle(color: DevasenaColors.danger)),
                         const SizedBox(height: 12),
-                        ElevatedButton(onPressed: _loadHome, child: const Text('Retry')),
+                        ElevatedButton(onPressed: _load, child: const Text('Retry')),
                       ],
                     ),
                   ),
@@ -432,319 +470,341 @@ class _MainShellState extends State<MainShell> {
               : IndexedStack(
                   index: _tab,
                   children: [
-                    _buildHomeTab(isTa),
-                    _buildLoanTab(isTa),
-                    _buildDocsTab(isTa),
-                    _buildMoreTab(isTa),
+                    _buildHomeTab(),
+                    _buildPayTab(),
+                    _buildReceiptsTab(),
+                    _buildMoreTab(),
                   ],
                 ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: [
-          NavigationDestination(icon: const Icon(Icons.home_outlined), label: isTa ? 'முகப்பு' : 'Home'),
-          NavigationDestination(icon: const Icon(Icons.credit_card), label: isTa ? 'கடன்' : 'My Loan'),
-          NavigationDestination(icon: const Icon(Icons.badge_outlined), label: isTa ? 'ஆவணங்கள்' : 'Docs'),
-          NavigationDestination(icon: const Icon(Icons.menu), label: isTa ? 'மேலும்' : 'More'),
+      bottomNavigationBar: BottomNavigationBar(
+        currentIndex: _tab,
+        selectedItemColor: DevasenaColors.brandRed,
+        unselectedItemColor: DevasenaColors.muted,
+        type: BottomNavigationBarType.fixed,
+        onTap: (i) => setState(() => _tab = i),
+        items: [
+          BottomNavigationBarItem(icon: const Icon(Icons.home_outlined), label: _isTa ? 'முகப்பு' : 'Home'),
+          BottomNavigationBarItem(icon: const Icon(Icons.qr_code_2), label: _isTa ? 'செலுத்து' : 'Pay'),
+          BottomNavigationBarItem(icon: const Icon(Icons.receipt_long_outlined), label: _isTa ? 'ரசீதுகள்' : 'Receipts'),
+          BottomNavigationBarItem(icon: const Icon(Icons.menu), label: _isTa ? 'மேலும்' : 'More'),
         ],
       ),
     );
   }
 
-  Widget _buildHomeTab(bool isTa) {
-    final status = (_home['status'] ?? 'new').toString();
-    final profile = (_home['profile'] as Map<String, dynamic>?) ?? {};
-    final offer = (_home['offer'] as Map<String, dynamic>?) ?? {};
-    final active = _home['active_loan'] as Map<String, dynamic>?;
+  Widget _buildHomeTab() {
+    final loan = _loan;
+    final paid = ((loan?['paid'] ?? 0) as num).toDouble();
+    final balance = ((loan?['balance'] ?? 0) as num).toDouble();
+    final total = paid + balance;
+    final progress = total > 0 ? (paid / total).clamp(0.0, 1.0) : 0.0;
+    final nextDue = _nextDueAmount();
+    final paidCount = _schedule.where((e) => e['status'] == 'Paid').length;
 
     return RefreshIndicator(
-      onRefresh: _loadHome,
+      onRefresh: _load,
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text('${isTa ? 'வணக்கம்' : 'Hi'}, ${profile['name'] ?? ''}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 12),
-          _statusCard(status, offer, active, isTa),
-        ],
-      ),
-    );
-  }
-
-  Widget _statusCard(String status, Map<String, dynamic> offer, Map<String, dynamic>? active, bool isTa) {
-    String badge = status.toUpperCase().replaceAll('_', ' ');
-    Color accent = FinFriendColors.brandRed;
-    String title = 'Welcome to Devasena';
-    String subtitle = '';
-    Widget? action;
-
-    switch (status) {
-      case 'new':
-        title = isTa ? 'KYC தொடங்கவும்' : 'Start Your KYC';
-        subtitle = isTa ? 'கடன் பெற உங்கள் ஆவணங்களை பதிவேற்றவும்.' : 'Complete Aadhaar, Bank, and PAN verification to unlock loans.';
-        action = ElevatedButton(
-          onPressed: () => setState(() => _tab = 2),
-          style: ElevatedButton.styleFrom(backgroundColor: FinFriendColors.brandRed, foregroundColor: Colors.white),
-          child: Text(isTa ? 'KYC தொடங்கவும்' : 'Start KYC'),
-        );
-        break;
-      case 'kyc_incomplete':
-        accent = FinFriendColors.warning;
-        title = 'KYC ${_home['kyc_percent'] ?? 0}% Complete';
-        subtitle = 'Continue uploading the remaining KYC steps.';
-        action = ElevatedButton(
-          onPressed: () => setState(() => _tab = 2),
-          style: ElevatedButton.styleFrom(backgroundColor: FinFriendColors.brandRed, foregroundColor: Colors.white),
-          child: const Text('Continue KYC'),
-        );
-        break;
-      case 'under_review':
-        accent = FinFriendColors.warning;
-        title = isTa ? 'KYC சரிபார்ப்பில் உள்ளது' : 'KYC Under Review';
-        subtitle = 'Our team is verifying your submitted documents.';
-        break;
-      case 'kyc_rejected':
-        accent = FinFriendColors.danger;
-        title = 'KYC Rejected';
-        subtitle = 'Rejected: ${((_home['rejected_docs'] as List?) ?? []).join(', ')}. Please re-upload.';
-        action = ElevatedButton(
-          onPressed: () => setState(() => _tab = 2),
-          style: ElevatedButton.styleFrom(backgroundColor: FinFriendColors.brandRed, foregroundColor: Colors.white),
-          child: const Text('Re-upload Documents'),
-        );
-        break;
-      case 'kyc_approved':
-        accent = FinFriendColors.success;
-        title = 'Loan Offer: ₹${offer['principal'] ?? 4500}';
-        subtitle = 'Total Repayment: ₹${offer['total_repayment'] ?? 5000} | Interest: ₹${offer['interest'] ?? 500} (${offer['flat_rate_percent'] ?? 11.11}%) | Late Fine: ₹${offer['fine_per_day'] ?? 70}/day.';
-        action = ElevatedButton(
-          onPressed: () async {
-            final res = await ApiClient.post('apply_loan.php', {});
-            if (!mounted) return;
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(res['ok'] == true ? 'Loan request submitted!' : (res['error'] ?? 'Failed').toString())),
-            );
-            _loadHome();
-          },
-          style: ElevatedButton.styleFrom(backgroundColor: FinFriendColors.brandRed, foregroundColor: Colors.white),
-          child: Text(isTa ? 'கடனுக்கு விண்ணப்பிக்கவும்' : 'Apply for Loan'),
-        );
-        break;
-      case 'loan_requested':
-        accent = FinFriendColors.warning;
-        title = 'Loan Request Submitted';
-        subtitle = 'Your application is awaiting approval and disbursement.';
-        break;
-      case 'loan_active':
-        title = 'Balance: ₹${active?['balance'] ?? 0}';
-        subtitle = 'Disbursed: ₹${active?['disbursed_amount'] ?? 0} | Paid: ₹${active?['paid'] ?? 0} | Next Due: ${active?['next_due_date'] ?? '-'} | Fine: ₹${active?['fine'] ?? 0}';
-        action = ElevatedButton(
-          onPressed: () => setState(() => _tab = 1),
-          style: ElevatedButton.styleFrom(backgroundColor: FinFriendColors.brandRed, foregroundColor: Colors.white),
-          child: const Text('View Schedule & Pay'),
-        );
-        break;
-      case 'fully_paid':
-        accent = FinFriendColors.success;
-        title = 'Loan Closed';
-        subtitle = 'All dues cleared (${_home['paid_loans_count'] ?? 0} loan(s)). No Dues status active.';
-        break;
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: FinFriendColors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+          if (loan != null && balance > 0)
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF3C7),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFFCD34D)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    _isTa ? 'செலுத்த வேண்டியது: ₹${nextDue.toStringAsFixed(0)}' : 'NEXT DUE: ₹${nextDue.toStringAsFixed(0)}',
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: Color(0xFF92400E)),
+                  ),
+                  Text(
+                    (loan['next_due_date'] ?? '-').toString(),
+                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: Color(0xFF92400E)),
+                  ),
+                ],
+              ),
+            ),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(color: accent.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-            child: Text(badge, style: TextStyle(color: accent, fontWeight: FontWeight.w700, fontSize: 11)),
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: DevasenaColors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: DevasenaColors.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      loan != null ? 'Account #DV-${loan['loan_disbursed_id']}' : 'Passbook Account',
+                      style: const TextStyle(fontSize: 12, color: DevasenaColors.muted, fontWeight: FontWeight.w600),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFDCFCE7),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        loan != null ? 'Active' : 'Up to Date',
+                        style: const TextStyle(color: DevasenaColors.success, fontSize: 11, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  '₹${balance.toStringAsFixed(0)}',
+                  style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: DevasenaColors.black),
+                ),
+                Text(
+                  _isTa ? 'மீதமுள்ள தொகை' : 'Balance Due',
+                  style: const TextStyle(fontSize: 12, color: DevasenaColors.muted),
+                ),
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 8,
+                    backgroundColor: DevasenaColors.border,
+                    color: DevasenaColors.brandRed,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Paid: ₹${paid.toStringAsFixed(0)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                    Text('Total: ₹${total.toStringAsFixed(0)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                  ],
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 10),
-          Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 6),
-          Text(subtitle, style: const TextStyle(color: FinFriendColors.muted, height: 1.4)),
-          if (action != null) ...[const SizedBox(height: 14), SizedBox(width: double.infinity, height: 46, child: action)],
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFF5F5),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFFECACA)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('QUICK PAYMENT', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF991B1B))),
+                const SizedBox(height: 4),
+                Text(
+                  _isTa ? 'Razorpay அல்லது UPI மூலம் உடனடியாக செலுத்தவும்' : 'Pay via Razorpay (Instant) or Direct UPI',
+                  style: const TextStyle(fontSize: 13, color: DevasenaColors.black),
+                ),
+                const SizedBox(height: 10),
+                ElevatedButton(
+                  onPressed: () => setState(() => _tab = 1),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: DevasenaColors.brandRed,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size.fromHeight(44),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  child: Text(
+                    nextDue > 0 ? 'Pay ₹${nextDue.toStringAsFixed(0)} Now' : 'Open Pay Options',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: DevasenaColors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: DevasenaColors.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(_isTa ? 'கணக்கு சுருக்கம்' : 'Account Summary', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                const Divider(height: 20),
+                _summaryRow(_isTa ? 'செலுத்திய தவணைகள்' : 'Installments Paid', '$paidCount / ${_schedule.length}'),
+                const SizedBox(height: 8),
+                _summaryRow(_isTa ? 'கிளை' : 'Branch', (_profile['branch_name'] ?? 'Main Branch').toString()),
+                const SizedBox(height: 8),
+                _summaryRow(_isTa ? 'முடிந்த கணக்குகள்' : 'Settled Accounts', '${_data['paid_loans_count'] ?? 0}'),
+              ],
+            ),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildLoanTab(bool isTa) {
-    final sched = (_home['schedule'] as List?) ?? [];
-    if (sched.isEmpty) {
-      return const Center(child: Text('No active repayment schedule.'));
-    }
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: sched.length,
-      itemBuilder: (_, i) {
-        final s = sched[i] as Map<String, dynamic>;
-        final paid = s['status'] == 'Paid';
-        return Card(
-          margin: const EdgeInsets.only(bottom: 10),
-          child: ListTile(
-            title: Text('Due: ${s['due_date']} — ₹${s['total']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: Text('Base: ₹${s['amount']} | Fine: ₹${s['fine']}'),
-            trailing: Chip(
-              label: Text(paid ? 'Paid' : 'Pending', style: TextStyle(color: paid ? FinFriendColors.success : FinFriendColors.warning, fontWeight: FontWeight.w700)),
-            ),
-          ),
-        );
-      },
+  Widget _summaryRow(String k, String v) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(k, style: const TextStyle(color: DevasenaColors.muted, fontSize: 13)),
+        Text(v, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+      ],
     );
   }
 
-  Widget _buildDocsTab(bool isTa) {
-    final status = (_home['status'] ?? 'new').toString();
-    final p = (_home['profile'] as Map<String, dynamic>?) ?? {};
-    final needsInput = status == 'new' || status == 'kyc_incomplete' || status == 'kyc_rejected';
-
-    if (!needsInput) {
-      return ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Card(
-            child: ListTile(
-              title: const Text('Aadhaar (Masked)'),
-              subtitle: Text((p['aadhaar_masked'] ?? '-').toString()),
-            ),
-          ),
-          Card(
-            child: ListTile(
-              title: const Text('PAN Card'),
-              subtitle: Text((p['pan'] ?? '-').toString()),
-            ),
-          ),
-          Card(
-            child: ListTile(
-              title: const Text('Bank & IFSC'),
-              subtitle: Text('${p['bank_name'] ?? '-'} (${p['ifsc'] ?? '-'})'),
-            ),
-          ),
-        ],
-      );
-    }
+  Widget _buildPayTab() {
+    final amt = _nextDueAmount() > 0 ? _nextDueAmount() : 1000.0;
+    final upiId = (_cfg['upi_id'] ?? 'devasena@upi').toString();
+    final rzpMode = (_cfg['razorpay_mode'] ?? 'test').toString();
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         Container(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: FinFriendColors.white,
+            color: const Color(0xFFEFF6FF),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFE5E7EB)),
+            border: Border.all(color: const Color(0xFFBFDBFE)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                isTa ? 'KYC விவரங்களை சமர்ப்பிக்கவும்' : 'Complete Your KYC',
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('Option 1: Razorpay', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: Color(0xFF1E3A8A))),
+                  Chip(
+                    label: Text(rzpMode == 'live' ? 'Auto-Paid' : 'Test Mode', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF1E40AF))),
+                    backgroundColor: const Color(0xFFDBEAFE),
+                    side: BorderSide.none,
+                    padding: EdgeInsets.zero,
+                  ),
+                ],
               ),
-              const SizedBox(height: 6),
-              const Text(
-                'Enter your Aadhaar, PAN, Bank & Address details to unlock your loan offer.',
-                style: TextStyle(fontSize: 13, color: FinFriendColors.muted),
+              const Text('UPI, Card, NetBanking • Instant Receipt', style: TextStyle(fontSize: 12, color: Color(0xFF1E40AF))),
+              const SizedBox(height: 12),
+              ElevatedButton(
+                onPressed: _submittingPay ? null : _payViaRazorpay,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: DevasenaColors.blue,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(46),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
+                child: Text('Pay ₹${amt.toStringAsFixed(0)} via Razorpay', style: const TextStyle(fontWeight: FontWeight.w700)),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: DevasenaColors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: DevasenaColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('Option 2: Direct UPI (₹0 Fee)', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(color: const Color(0xFFDCFCE7), borderRadius: BorderRadius.circular(999)),
+                    child: const Text('GPay / PhonePe', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: DevasenaColors.success)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: DevasenaColors.bg,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: DevasenaColors.border),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 64,
+                      height: 64,
+                      decoration: BoxDecoration(
+                        color: DevasenaColors.white,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: DevasenaColors.border),
+                      ),
+                      child: const Icon(Icons.qr_code_2, size: 44, color: DevasenaColors.black),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('UPI ID', style: TextStyle(fontSize: 11, color: DevasenaColors.muted)),
+                          Text(upiId, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              OutlinedButton(
+                                onPressed: () {
+                                  Clipboard.setData(ClipboardData(text: upiId));
+                                  _toast('UPI ID copied: $upiId');
+                                },
+                                style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact),
+                                child: const Text('Copy UPI ID', style: TextStyle(fontSize: 11)),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              ElevatedButton.icon(
+                onPressed: () => _openUpiApp(amt),
+                icon: const Icon(Icons.account_balance_wallet_outlined, size: 18),
+                label: Text('Open GPay / PhonePe (₹${amt.toStringAsFixed(0)})', style: const TextStyle(fontWeight: FontWeight.w700)),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: DevasenaColors.black,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(44),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                ),
               ),
               const SizedBox(height: 14),
-              if (_kycError != null)
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  margin: const EdgeInsets.only(bottom: 12),
-                  decoration: BoxDecoration(color: const Color(0xFFFEE2E2), borderRadius: BorderRadius.circular(8)),
-                  child: Text(_kycError!, style: const TextStyle(color: FinFriendColors.danger, fontWeight: FontWeight.w600, fontSize: 13)),
+              const Text('Already paid via UPI? Enter UTR below:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              TextField(
+                controller: _utrCtrl,
+                decoration: const InputDecoration(
+                  labelText: '12-digit UTR / Reference No.',
+                  border: OutlineInputBorder(),
+                  isDense: true,
                 ),
-              TextField(
-                controller: _aadhaarCtrl,
-                keyboardType: TextInputType.number,
-                maxLength: 12,
-                decoration: const InputDecoration(labelText: 'Aadhaar Number (12 digits) *', border: OutlineInputBorder(), counterText: ''),
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _panCtrl,
-                textCapitalization: TextCapitalization.characters,
-                maxLength: 10,
-                decoration: const InputDecoration(labelText: 'PAN Number (e.g. ABCDE1234F) *', border: OutlineInputBorder(), counterText: ''),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _bankNameCtrl,
-                decoration: const InputDecoration(labelText: 'Bank Name *', border: OutlineInputBorder()),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _bankAcCtrl,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Bank Account Number *', border: OutlineInputBorder()),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _ifscCtrl,
-                textCapitalization: TextCapitalization.characters,
-                maxLength: 11,
-                decoration: const InputDecoration(labelText: 'IFSC Code *', border: OutlineInputBorder(), counterText: ''),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _addressCtrl,
-                maxLines: 2,
-                decoration: const InputDecoration(labelText: 'Residential Address *', border: OutlineInputBorder()),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _pinCtrl,
-                keyboardType: TextInputType.number,
-                maxLength: 6,
-                decoration: const InputDecoration(labelText: 'PIN Code (6 digits) *', border: OutlineInputBorder(), counterText: ''),
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                height: 48,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: FinFriendColors.brandRed,
-                    foregroundColor: FinFriendColors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                  onPressed: _kycSubmitting
-                      ? null
-                      : () async {
-                          setState(() { _kycSubmitting = true; _kycError = null; });
-                          final res = await ApiClient.post('kyc_draft.php', {
-                            'step': 4,
-                            'submit': true,
-                            'data': {
-                              'aadhar': _aadhaarCtrl.text.trim(),
-                              'pan': _panCtrl.text.trim().toUpperCase(),
-                              'bank_name': _bankNameCtrl.text.trim(),
-                              'bank_acno': _bankAcCtrl.text.trim(),
-                              'bank_ifsc': _ifscCtrl.text.trim().toUpperCase(),
-                              'address': _addressCtrl.text.trim(),
-                              'pincode': _pinCtrl.text.trim(),
-                            },
-                          });
-                          if (!mounted) return;
-                          setState(() => _kycSubmitting = false);
-                          if (res['ok'] == true && res['submitted'] == true) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('KYC submitted for verification!')),
-                            );
-                            setState(() => _tab = 0);
-                            _loadHome();
-                          } else {
-                            setState(() => _kycError = (res['error'] ?? 'Could not submit KYC').toString());
-                          }
-                        },
-                  child: Text(_kycSubmitting ? 'Submitting KYC...' : 'Submit KYC for Verification', style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 10),
+              ElevatedButton(
+                onPressed: _submittingPay ? null : _submitUtr,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: DevasenaColors.brandRed,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size.fromHeight(44),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
+                child: const Text('Submit UTR Proof', style: TextStyle(fontWeight: FontWeight.w700)),
               ),
             ],
           ),
@@ -753,51 +813,153 @@ class _MainShellState extends State<MainShell> {
     );
   }
 
-  Widget _buildMoreTab(bool isTa) {
+  Widget _buildReceiptsTab() {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.language),
-            title: Text(isTa ? 'மொழி: தமிழ் (Switch to English)' : 'Language: English (Switch to Tamil)'),
-            onTap: () async {
-              final next = isTa ? 'en' : 'ta';
-              await ApiClient.post('notifications.php', {'language': next, 'non_essential_opt_out': _home['non_essential_opt_out'] == true});
-              _loadHome();
-            },
+        if (_proofs.isNotEmpty) ...[
+          const Text('Recent App Payment Submissions', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+          const SizedBox(height: 8),
+          ..._proofs.map((p) => Card(
+                color: DevasenaColors.white,
+                child: ListTile(
+                  title: Text('₹${p['amount']} • ${p['method'].toString().toUpperCase()}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text('Ref: ${p['utr_or_ref']}'),
+                  trailing: Chip(
+                    label: Text(p['status'] == 'verified' ? 'Verified' : 'Verifying',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: p['status'] == 'verified' ? DevasenaColors.success : DevasenaColors.blue,
+                        )),
+                    backgroundColor: p['status'] == 'verified' ? const Color(0xFFDCFCE7) : const Color(0xFFDBEAFE),
+                    side: BorderSide.none,
+                  ),
+                ),
+              )),
+          const SizedBox(height: 14),
+        ],
+        const Text('Installment Schedule & Receipts', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+        const SizedBox(height: 8),
+        if (_schedule.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(color: DevasenaColors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: DevasenaColors.border)),
+            child: const Text('No active payment schedule yet.', style: TextStyle(color: DevasenaColors.muted)),
+          )
+        else
+          ..._schedule.asMap().entries.map((entry) {
+            final idx = entry.key + 1;
+            final s = entry.value;
+            final paid = s['status'] == 'Paid';
+            return Card(
+              color: DevasenaColors.white,
+              child: ListTile(
+                title: Text('#$idx • ${s['due_date']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text('₹${s['total']} ${paid ? "• Paid on ${s['paid_date']}" : ""}'),
+                trailing: paid
+                    ? Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(color: const Color(0xFFDCFCE7), borderRadius: BorderRadius.circular(999)),
+                        child: const Text('Paid ✓', style: TextStyle(color: DevasenaColors.success, fontWeight: FontWeight.w700, fontSize: 12)),
+                      )
+                    : Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(color: const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(999)),
+                        child: const Text('Due', style: TextStyle(color: Color(0xFF92400E), fontWeight: FontWeight.w700, fontSize: 12)),
+                      ),
+              ),
+            );
+          }),
+      ],
+    );
+  }
+
+  Widget _buildMoreTab() {
+    final wa = (_cfg['whatsapp_number'] ?? '917418132954').toString();
+    final phone = (_cfg['support_phone'] ?? '7418132954').toString();
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: DevasenaColors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: DevasenaColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text((_profile['name'] ?? 'Customer').toString(), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              Text('+91 ${_profile['mobileno'] ?? ''}', style: const TextStyle(color: DevasenaColors.muted, fontSize: 13)),
+              Text((_profile['branch_name'] ?? 'Main Branch').toString(), style: const TextStyle(color: DevasenaColors.muted, fontSize: 12)),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () => NativeLauncher.openUrl('https://wa.me/$wa'),
+                      icon: const Icon(Icons.chat_bubble_outline, size: 16),
+                      label: const Text('WhatsApp', style: TextStyle(fontWeight: FontWeight.w700)),
+                      style: ElevatedButton.styleFrom(backgroundColor: DevasenaColors.success, foregroundColor: Colors.white),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => NativeLauncher.openUrl('tel:$phone'),
+                      icon: const Icon(Icons.call_outlined, size: 16),
+                      label: const Text('Call Office', style: TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.support_agent),
-            title: const Text('Support & Complaints'),
-            onTap: () async {
-              await ApiClient.post('support.php', {'subject': 'App Support Request', 'message': 'Customer requested callback via mobile app.'});
-              if (!mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Support ticket submitted!')));
-            },
+        const SizedBox(height: 12),
+        Container(
+          decoration: BoxDecoration(
+            color: DevasenaColors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: DevasenaColors.border),
+          ),
+          child: Column(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.privacy_tip_outlined),
+                title: const Text('Privacy Policy'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => NativeLauncher.openUrl('https://devasena.fusionengine.in/privacy.html'),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.delete_outline, color: DevasenaColors.danger),
+                title: const Text('Request Account Deletion', style: TextStyle(color: DevasenaColors.danger)),
+                onTap: () async {
+                  final res = await ApiClient.post('support.php', {'action': 'delete_account'});
+                  _toast((res['message'] ?? 'Deletion request submitted').toString());
+                },
+              ),
+            ],
           ),
         ),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.delete_outline, color: FinFriendColors.danger),
-            title: const Text('Request Account Deletion', style: TextStyle(color: FinFriendColors.danger)),
-            onTap: () async {
-              await ApiClient.post('support.php', {'action': 'delete_account', 'reason': 'Requested via mobile app'});
-              if (!mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Account deletion request submitted.')));
-            },
-          ),
-        ),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.logout),
-            title: const Text('Logout'),
-            onTap: () {
-              ApiClient.token = null;
-              Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const LoginScreen()));
-            },
+        const SizedBox(height: 16),
+        ElevatedButton.icon(
+          onPressed: () {
+            ApiClient.token = null;
+            Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const AuthScreen()));
+          },
+          icon: const Icon(Icons.logout),
+          label: const Text('Sign Out', style: TextStyle(fontWeight: FontWeight.w700)),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: DevasenaColors.black,
+            foregroundColor: Colors.white,
+            minimumSize: const Size.fromHeight(48),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
         ),
       ],
