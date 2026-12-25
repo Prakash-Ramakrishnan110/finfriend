@@ -225,6 +225,26 @@ class _AuthScreenState extends State<AuthScreen> {
                       style: TextStyle(fontSize: 11, color: DevasenaColors.muted),
                     ),
                     const SizedBox(height: 10),
+                    const Text(
+                      '24/7 Secure Passbook • Encrypted Login',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: DevasenaColors.success),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        TextButton(
+                          onPressed: () => NativeLauncher.openUrl('https://devasena.fusionengine.in/privacy.html'),
+                          child: const Text('Privacy Policy', style: TextStyle(fontSize: 11, color: DevasenaColors.muted)),
+                        ),
+                        const Text('•', style: TextStyle(color: DevasenaColors.muted)),
+                        TextButton(
+                          onPressed: () => NativeLauncher.openUrl('tel:7418132954'),
+                          child: const Text('Call Support', style: TextStyle(fontSize: 11, color: DevasenaColors.muted)),
+                        ),
+                      ],
+                    ),
                     InkWell(
                       onTap: () => setState(() => _showServer = !_showServer),
                       child: Row(
@@ -644,6 +664,48 @@ class _PassbookShellState extends State<PassbookShell> {
               ],
             ),
           ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: DevasenaColors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: DevasenaColors.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(_isTa ? 'சமீபத்திய கட்டணங்கள்' : 'Recent Payments', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                    InkWell(
+                      onTap: () => setState(() => _tab = 2),
+                      child: const Text('View All →', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: DevasenaColors.brandRed)),
+                    ),
+                  ],
+                ),
+                const Divider(height: 18),
+                if (_schedule.where((e) => e['status'] == 'Paid').isEmpty)
+                  const Text('No payments recorded yet.', style: TextStyle(fontSize: 12, color: DevasenaColors.muted))
+                else
+                  ..._schedule.where((e) => e['status'] == 'Paid').toList().reversed.take(3).map((s) => Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('${s['paid_date'] ?? s['due_date']}', style: const TextStyle(fontSize: 13)),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(color: const Color(0xFFDCFCE7), borderRadius: BorderRadius.circular(999)),
+                              child: Text('₹${s['total']} Paid', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: DevasenaColors.success)),
+                            ),
+                          ],
+                        ),
+                      )),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -809,14 +871,48 @@ class _PassbookShellState extends State<PassbookShell> {
             ],
           ),
         ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: DevasenaColors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: DevasenaColors.border),
+          ),
+          child: const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('How Confirmation Works', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+              SizedBox(height: 6),
+              Text(
+                '• Razorpay: Marked paid automatically in ~5 seconds.\n• Direct UPI: Confirmed by your branch within 30 mins after UTR check.',
+                style: TextStyle(fontSize: 12, color: DevasenaColors.muted, height: 1.45),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
 
   Widget _buildReceiptsTab() {
+    final paid = ((_loan?['paid'] ?? 0) as num).toDouble();
+    final balance = ((_loan?['balance'] ?? 0) as num).toDouble();
+    final paidCount = _schedule.where((e) => e['status'] == 'Paid').length;
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        Row(
+          children: [
+            _miniStatCard('PAID', '₹${paid.toStringAsFixed(0)}', DevasenaColors.success),
+            const SizedBox(width: 8),
+            _miniStatCard('BALANCE', '₹${balance.toStringAsFixed(0)}', DevasenaColors.black),
+            const SizedBox(width: 8),
+            _miniStatCard('RECEIPTS', '$paidCount', DevasenaColors.blue),
+          ],
+        ),
+        const SizedBox(height: 14),
         if (_proofs.isNotEmpty) ...[
           const Text('Recent App Payment Submissions', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
           const SizedBox(height: 8),
@@ -922,6 +1018,26 @@ class _PassbookShellState extends State<PassbookShell> {
         ),
         const SizedBox(height: 12),
         Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: DevasenaColors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: DevasenaColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Branch Office', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+              const SizedBox(height: 4),
+              Text(
+                '${_profile['branch_name'] ?? 'Main Branch'}\nHours: Mon–Sat, 9:30 AM – 6:30 PM',
+                style: const TextStyle(fontSize: 12, color: DevasenaColors.muted, height: 1.45),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Container(
           decoration: BoxDecoration(
             color: DevasenaColors.white,
             borderRadius: BorderRadius.circular(14),
@@ -929,6 +1045,24 @@ class _PassbookShellState extends State<PassbookShell> {
           ),
           child: Column(
             children: [
+              ListTile(
+                leading: const Icon(Icons.translate),
+                title: const Text('Language'),
+                trailing: Text(_isTa ? 'தமிழ்' : 'English', style: const TextStyle(fontWeight: FontWeight.w700, color: DevasenaColors.brandRed)),
+                onTap: _toggleLanguage,
+              ),
+              const Divider(height: 1),
+              SwitchListTile(
+                secondary: const Icon(Icons.notifications_outlined),
+                title: const Text('Due Reminder Alerts'),
+                value: _data['non_essential_opt_out'] != true,
+                activeColor: DevasenaColors.success,
+                onChanged: (val) async {
+                  await ApiClient.post('notifications.php', {'language': _isTa ? 'ta' : 'en', 'non_essential_opt_out': !val});
+                  _load();
+                },
+              ),
+              const Divider(height: 1),
               ListTile(
                 leading: const Icon(Icons.privacy_tip_outlined),
                 title: const Text('Privacy Policy'),
@@ -947,6 +1081,10 @@ class _PassbookShellState extends State<PassbookShell> {
             ],
           ),
         ),
+        const SizedBox(height: 12),
+        const Center(
+          child: Text('Devasena Passbook v1.0.2', style: TextStyle(fontSize: 11, color: DevasenaColors.muted)),
+        ),
         const SizedBox(height: 16),
         ElevatedButton.icon(
           onPressed: () {
@@ -963,6 +1101,26 @@ class _PassbookShellState extends State<PassbookShell> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _miniStatCard(String label, String val, Color color) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+        decoration: BoxDecoration(
+          color: DevasenaColors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: DevasenaColors.border),
+        ),
+        child: Column(
+          children: [
+            Text(label, style: const TextStyle(fontSize: 10, color: DevasenaColors.muted, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 2),
+            Text(val, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: color)),
+          ],
+        ),
+      ),
     );
   }
 }
