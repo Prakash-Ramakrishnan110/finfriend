@@ -35,7 +35,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 }
 
-$agents = $db_class->fetchAllPrepared("SELECT agent_id, name FROM agent WHERE active_sts = 'Y' ORDER BY agent_id DESC");
+$partnerBranches = ff_partner_branch_ids($db_class, (int)$uid);
+[$bScopeSql, $bScopeParams] = ff_branch_scope_clause('branch_id', false, $partnerBranches);
+$agents = $db_class->fetchAllPrepared("SELECT agent_id, name FROM agent WHERE active_sts = 'Y' AND {$bScopeSql} ORDER BY agent_id DESC", $bScopeParams);
 ?>
 <!doctype html>
 <html lang="en" dir="ltr">

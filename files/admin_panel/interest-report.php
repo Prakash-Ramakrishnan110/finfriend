@@ -9,7 +9,11 @@ $tdSql = str_replace('-', '/', $td);
 
 $flatRate = LoanCalculator::calculateFlatInterestRatePercent();
 
-$branches = $db_class->fetchAllPrepared("SELECT branch_id, name FROM branch WHERE active_sts = 'Y' ORDER BY branch_id ASC");
+[$bScopeSql, $bScopeParams] = ff_branch_scope_clause('branch_id', $isSuperAdmin, $admin_district_branch_ids);
+$branches = $db_class->fetchAllPrepared(
+    "SELECT branch_id, name FROM branch WHERE active_sts = 'Y' AND {$bScopeSql} ORDER BY branch_id ASC",
+    $bScopeParams
+);
 $rows = [];
 foreach ($branches as $b) {
     $bid = (int)$b['branch_id'];

@@ -1,6 +1,8 @@
 <?php
 include("admin-session-header.php");
 
+$partnerBranches = ff_partner_branch_ids($db_class, (int)$uid);
+[$bScopeSql, $bScopeParams] = ff_branch_scope_clause('lc.branch_id', false, $partnerBranches);
 $rows = $db_class->fetchAllPrepared(
     "SELECT c.customer_id, c.name AS customer_name, c.mobileno, b.name AS branch_name,
             COUNT(lc.loan_collection_id) AS pending_installments,
@@ -10,10 +12,11 @@ $rows = $db_class->fetchAllPrepared(
      FROM loan_collection lc
      INNER JOIN customer c ON c.customer_id = lc.customer_id
      LEFT JOIN branch b ON b.branch_id = c.branch_id
-     WHERE lc.collection_status <> 'paid'
+     WHERE lc.collection_status <> 'paid' AND {$bScopeSql}
      GROUP BY c.customer_id
      HAVING total_outstanding > 0
-     ORDER BY total_outstanding DESC LIMIT 200"
+     ORDER BY total_outstanding DESC LIMIT 200",
+    $bScopeParams
 );
 
 $grandOutstanding = 0.0;

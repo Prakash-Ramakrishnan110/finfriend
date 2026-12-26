@@ -1,4 +1,13 @@
-<?php include("admin-session-header.php"); ?>
+<?php include("admin-session-header.php");
+$lridCheck = trim((string)($_REQUEST['lrid'] ?? ''));
+if ($lridCheck !== '') {
+    $lrIdInt = $db_class->resolveHashedId('loan_request', 'loan_request_id', $lridCheck);
+    $lrRow = $lrIdInt > 0 ? $db_class->fetchOnePrepared("SELECT loan_request_id, branch_id FROM loan_request WHERE loan_request_id = ? LIMIT 1", [$lrIdInt]) : null;
+    if ($lrRow === null || !ff_can_access_branch($db_class, $utype, (int)$uid, 0, false, (int)$lrRow['branch_id'])) {
+        ff_deny_access($db_class, $utype, (int)$uid, 'Loan request belongs to another Partner branch.', 'loan_request', $lrIdInt);
+    }
+}
+?>
 <!doctype html>
 <html lang="en" dir="ltr">
 

@@ -7,8 +7,10 @@ if (!in_array($statusFilter, $allowedStatuses, true)) {
     $statusFilter = 'Requested';
 }
 
-$where = "1=1";
-$params = [];
+$partnerBranches = ff_partner_branch_ids($db_class, (int)$uid);
+[$bScopeSql, $bScopeParams] = ff_branch_scope_clause('lr.branch_id', false, $partnerBranches);
+$where = $bScopeSql;
+$params = $bScopeParams;
 if ($statusFilter !== 'All') {
     $where .= " AND lr.request_status = ?";
     $params[] = $statusFilter;

@@ -7,6 +7,9 @@ $cust = $cidInt > 0 ? $db_class->fetchOnePrepared(
     "SELECT c.*, b.name AS branch_name FROM customer c LEFT JOIN branch b ON b.branch_id = c.branch_id WHERE c.customer_id = ? LIMIT 1",
     [$cidInt]
 ) : null;
+if ($cust !== null && !ff_can_access_branch($db_class, $utype, (int)$uid, 0, false, (int)$cust['branch_id'])) {
+    ff_deny_access($db_class, $utype, (int)$uid, 'Customer belongs to another Partner branch.', 'customer', (int)$cust['customer_id']);
+}
 
 $loans = $cust ? $db_class->fetchAllPrepared(
     "SELECT lr.loan_request_id, lr.loan_id, lr.requested_date, lr.request_status, l.amount, l.loan_status
