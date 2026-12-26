@@ -82,6 +82,45 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $msg = "District #$did updated.";
                 }
             }
+        } elseif ($action === 'delete') {
+            $did = (int)($_POST['district_id'] ?? 0);
+            if ($did <= 0) {
+                $err = 'Invalid district ID.';
+            } else {
+                $brIds = $db_class->fetchAllPrepared("SELECT branch_id FROM branch WHERE district_id = ?", [$did]);
+                $hasLinks = false;
+                $admCnt = $db_class->fetchOnePrepared("SELECT COUNT(*) AS cnt FROM admin WHERE district_id = ? AND users_type <> 'Super Admin'", [$did]);
+                if ((int)($admCnt['cnt'] ?? 0) > 0) {
+                    $hasLinks = true;
+                }
+                if (!$hasLinks && count($brIds) > 0) {
+                    foreach ($brIds as $brRow) {
+                        $bCheckId = (int)$brRow['branch_id'];
+                        $c1 = $db_class->fetchOnePrepared("SELECT COUNT(*) AS cnt FROM agent WHERE branch_id = ?", [$bCheckId]);
+                        $c2 = $db_class->fetchOnePrepared("SELECT COUNT(*) AS cnt FROM customer WHERE branch_id = ?", [$bCheckId]);
+                        $c3 = $db_class->fetchOnePrepared("SELECT COUNT(*) AS cnt FROM loan_disbursed WHERE branch_id = ?", [$bCheckId]);
+                        $c4 = $db_class->fetchOnePrepared("SELECT COUNT(*) AS cnt FROM partner_investment WHERE branch_id = ?", [$bCheckId]);
+                        if (((int)($c1['cnt'] ?? 0) + (int)($c2['cnt'] ?? 0) + (int)($c3['cnt'] ?? 0) + (int)($c4['cnt'] ?? 0)) > 0) {
+                            $hasLinks = true;
+                            break;
+                        }
+                    }
+                }
+                if ($hasLinks) {
+                    $db_class->prepareAndExecute("UPDATE districts SET active_sts = 'N' WHERE district_id = ?", [$did]);
+                    $db_class->prepareAndExecute("UPDATE branch SET active_sts = 'N' WHERE district_id = ?", [$did]);
+                    ff_audit_log($db_class, $utype, (int)$uid, 'district_disabled_has_links', 'district', $did, []);
+                    $msg = "District #$did has linked admins, agents, customers, loans, or deposits, so it was disabled instead of permanently deleted.";
+                } else {
+                    foreach ($brIds as $brRow) {
+                        $db_class->prepareAndExecute("DELETE FROM admin_branches WHERE branch_id = ?", [(int)$brRow['branch_id']]);
+                    }
+                    $db_class->prepareAndExecute("DELETE FROM branch WHERE district_id = ?", [$did]);
+                    $db_class->prepareAndExecute("DELETE FROM districts WHERE district_id = ?", [$did]);
+                    ff_audit_log($db_class, $utype, (int)$uid, 'district_deleted', 'district', $did, []);
+                    $msg = "District #$did permanently deleted.";
+                }
+            }
         }
     }
 }
@@ -169,24 +208,32 @@ $districts = $db_class->fetchAllPrepared(
                       </span>
                     </td>
                     <td data-label="Edit">
-                      <form method="post" action="" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-                        <?= ff_csrf_field() ?>
-                        <input type="hidden" name="action" value="update">
-                        <input type="hidden" name="district_id" value="<?= (int)$d['district_id'] ?>">
-                        <input type="text" name="name" value="<?= htmlspecialchars((string)$d['name']) ?>" class="form-control" style="min-width:130px; flex:1;" required>
-                        <input type="text" name="code" value="<?= htmlspecialchars((string)$d['code']) ?>" class="form-control" style="width:80px;">
-                        <select name="partner_id" class="form-select" style="width:auto;">
-                          <option value="0">Head Office</option>
-                          <?php foreach ($partners as $p): ?>
-                            <option value="<?= (int)$p['partner_id'] ?>" <?= (int)$d['partner_id'] === (int)$p['partner_id'] ? 'selected' : '' ?>><?= htmlspecialchars((string)$p['contact_name']) ?></option>
-                          <?php endforeach; ?>
-                        </select>
-                        <select name="active_sts" class="form-select" style="width:auto;">
-                          <option value="Y" <?= $d['active_sts'] === 'Y' ? 'selected' : '' ?>>Active</option>
-                          <option value="N" <?= $d['active_sts'] === 'N' ? 'selected' : '' ?>>Disabled</option>
-                        </select>
-                        <button type="submit" class="ff-btn ff-btn-primary" style="min-height:34px;">Save</button>
-                      </form>
+                      <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                        <form method="post" action="" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                          <?= ff_csrf_field() ?>
+                          <input type="hidden" name="action" value="update">
+                          <input type="hidden" name="district_id" value="<?= (int)$d['district_id'] ?>">
+                          <input type="text" name="name" value="<?= htmlspecialchars((string)$d['name']) ?>" class="form-control" style="min-width:130px; flex:1;" required>
+                          <input type="text" name="code" value="<?= htmlspecialchars((string)$d['code']) ?>" class="form-control" style="width:80px;">
+                          <select name="partner_id" class="form-select" style="width:auto;">
+                            <option value="0">Head Office</option>
+                            <?php foreach ($partners as $p): ?>
+                              <option value="<?= (int)$p['partner_id'] ?>" <?= (int)$d['partner_id'] === (int)$p['partner_id'] ? 'selected' : '' ?>><?= htmlspecialchars((string)$p['contact_name']) ?></option>
+                            <?php endforeach; ?>
+                          </select>
+                          <select name="active_sts" class="form-select" style="width:auto;">
+                            <option value="Y" <?= $d['active_sts'] === 'Y' ? 'selected' : '' ?>>Active</option>
+                            <option value="N" <?= $d['active_sts'] === 'N' ? 'selected' : '' ?>>Disabled</option>
+                          </select>
+                          <button type="submit" class="ff-btn ff-btn-primary" style="min-height:34px;">Save</button>
+                        </form>
+                        <form method="post" action="" style="display:inline;" onsubmit="return confirm('Delete this district and its empty outlets? If it has linked records, it will be disabled instead.');">
+                          <?= ff_csrf_field() ?>
+                          <input type="hidden" name="action" value="delete">
+                          <input type="hidden" name="district_id" value="<?= (int)$d['district_id'] ?>">
+                          <button type="submit" class="ff-btn ff-btn-outline ff-btn-sm" style="color:var(--ff-danger); min-height:34px;">Delete</button>
+                        </form>
+                      </div>
                     </td>
                   </tr>
                 <?php endforeach; ?>
