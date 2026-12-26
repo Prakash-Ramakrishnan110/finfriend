@@ -132,7 +132,7 @@ function ff_ensure_must_change_password_columns(DatabaseClass $db): void
     }
     $done = true;
 
-    $flagFile = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'ff_schema_v3.ok';
+    $flagFile = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'ff_schema_v4.ok';
     if (is_file($flagFile)) {
         return;
     }
@@ -234,6 +234,28 @@ function ff_ensure_must_change_password_columns(DatabaseClass $db): void
             }
         } catch (Throwable $e) {
             // Ignore if schema check/alter is not permitted
+        }
+    }
+
+    $perfIndexes = [
+        ['loan_schedule',   'idx_ls_branch_status_due',    'ALTER TABLE loan_schedule ADD INDEX idx_ls_branch_status_due (branch_id, loan_payment_status, loan_due_date)'],
+        ['loan_collection', 'idx_lc_branch_date_sts',      'ALTER TABLE loan_collection ADD INDEX idx_lc_branch_date_sts (branch_id, loan_paid_date, collection_status)'],
+        ['loan_disbursed',  'idx_ld_branch_date',          'ALTER TABLE loan_disbursed ADD INDEX idx_ld_branch_date (branch_id, disbursed_date)'],
+        ['loan_request',    'idx_lr_branch_status',        'ALTER TABLE loan_request ADD INDEX idx_lr_branch_status (branch_id, request_status)'],
+        ['customer',        'idx_cust_branch_agent_sts',   'ALTER TABLE customer ADD INDEX idx_cust_branch_agent_sts (branch_id, agent_id, active_sts)'],
+        ['agent',           'idx_agent_branch_sts',        'ALTER TABLE agent ADD INDEX idx_agent_branch_sts (branch_id, active_sts)'],
+    ];
+    foreach ($perfIndexes as $idx) {
+        try {
+            $exists = $db->fetchOnePrepared(
+                "SELECT INDEX_NAME FROM INFORMATION_SCHEMA.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ? LIMIT 1",
+                [$idx[0], $idx[1]]
+            );
+            if ($exists === null) {
+                $db->prepareAndExecute($idx[2]);
+            }
+        } catch (Throwable $e) {
+            // Ignore if index creation is not permitted
         }
     }
     @file_put_contents($flagFile, '1');

@@ -44,8 +44,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 LoanCalculator::DEFAULT_FINE_PER_DAY,
                 (float)$row['loan_due_amount']
             );
-            if ($reqAmt > $calc['total_amount']) {
-                $err = 'Requested amount cannot exceed the current total payable (₹' . number_format($calc['total_amount'], 2) . ').';
+            if ($reqAmt < (float)$row['loan_due_amount'] || $reqAmt > $calc['total_amount']) {
+                $err = 'Requested total amount must be between ₹' . number_format((float)$row['loan_due_amount'], 2) . ' and ₹' . number_format($calc['total_amount'], 2) . '.';
             } else {
                 $db_class->prepareAndExecute(
                     "UPDATE loan_schedule

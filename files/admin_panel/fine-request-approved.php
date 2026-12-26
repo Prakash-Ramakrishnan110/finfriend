@@ -2,11 +2,19 @@
 include("admin-session-header.php");
 
 $lsid = (int)($_REQUEST["lsid"] ?? 0);
+$lrid = trim((string)($_REQUEST["lrid"] ?? ''));
+if ($lsid <= 0 && $lrid !== '') {
+    $lsid = $db_class->resolveHashedId('loan_schedule', 'loan_schedule_id', $lrid);
+}
 $aa = round((float)($_REQUEST["aa"] ?? 0), 2);
 
-$ls = $db_class->fetchOnePrepared("SELECT loan_schedule_id, branch_id FROM loan_schedule WHERE loan_schedule_id = ? LIMIT 1", [$lsid]);
+$ls = $db_class->fetchOnePrepared("SELECT loan_schedule_id, branch_id, loan_due_amount FROM loan_schedule WHERE loan_schedule_id = ? LIMIT 1", [$lsid]);
 if ($ls === null || !ff_can_access_branch($db_class, $utype, (int)$uid, $admin_district_id, $isSuperAdmin, (int)$ls['branch_id'])) {
     ff_deny_access($db_class, $utype, $uid, 'Fine request belongs to another district.', 'loan_schedule', $lsid);
+}
+$minTotal = (float)($ls['loan_due_amount'] ?? 2500);
+if ($aa < $minTotal) {
+    $aa = $minTotal;
 }
 
 $timezone = new DateTimeZone("Asia/Kolkata");
@@ -20,4 +28,8 @@ $db_class->prepareAndExecute(
 );
 ff_audit_log($db_class, $utype, $uid, 'fine_request_approved', 'loan_schedule', $lsid, ['approved_amount' => $aa]);
 
+if ($lrid !== '') {
+    header("Location: fine-request2.php?lrid=" . urlencode($lrid) . "&r=1");
+    exit();
+}
 echo "<center><span style='color:green'>Fine Request Approved</span></center>";

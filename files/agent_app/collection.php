@@ -117,20 +117,21 @@ if ($filter === 'collected_today') {
                 <tbody>
                   <?php foreach ($dues as $d):
                       $dueIso = str_replace('/', '-', $d['loan_due_date']);
-                      $calc = LoanCalculator::calculateOverdueFine($dueIso, $todayIso, LoanCalculator::DEFAULT_FINE_PER_DAY, (float)$d['loan_due_amount']);
-                      $totalPayable = ($d['fine_request_status'] === 'Approved' && (float)$d['fine_approved_amount'] >= 2500)
-                          ? (float)$d['fine_approved_amount']
-                          : $calc['total_amount'];
+                      $baseDue = (float)$d['loan_due_amount'];
+                      $calc = LoanCalculator::calculateOverdueFine($dueIso, $todayIso, LoanCalculator::DEFAULT_FINE_PER_DAY, $baseDue);
+                      $hasApprovedFine = ($d['fine_request_status'] === 'Approved' && (float)$d['fine_approved_amount'] >= $baseDue);
+                      $totalPayable = $hasApprovedFine ? round((float)$d['fine_approved_amount'], 2) : $calc['total_amount'];
+                      $effectiveFine = $hasApprovedFine ? max(0.0, round($totalPayable - $baseDue, 2)) : $calc['fine_amount'];
                   ?>
                     <tr>
                       <td data-label="Customer"><strong><?= htmlspecialchars((string)$d['customer_name']) ?></strong></td>
                       <td data-label="Mobile"><?= htmlspecialchars((string)$d['mobileno']) ?></td>
                       <td data-label="Due Date"><?= htmlspecialchars(date('d M Y', strtotime($dueIso))) ?></td>
-                      <td data-label="Base">₹<?= number_format((float)$d['loan_due_amount'], 2) ?></td>
-                      <td data-label="Fine">₹<?= number_format($calc['fine_amount'], 2) ?></td>
+                      <td data-label="Base">₹<?= number_format($baseDue, 2) ?></td>
+                      <td data-label="Fine">₹<?= number_format($effectiveFine, 2) ?></td>
                       <td data-label="Total"><strong>₹<?= number_format($totalPayable, 2) ?></strong></td>
                       <td data-label="Action">
-                        <a href="collection-confirm.php?lsid=<?= (int)$d['loan_schedule_id'] ?>&fd=<?= (int)$calc['fine_days'] ?>&fa=<?= $calc['fine_amount'] ?>&ta=<?= $totalPayable ?>&pt=cash&tid=" class="ff-btn ff-btn-success" style="min-height:34px; font-size:13px;" onclick="return confirm('Confirm Cash collection of ₹<?= number_format($totalPayable, 2) ?>?');">Collect Cash</a>
+                        <a href="collection-confirm.php?lsid=<?= (int)$d['loan_schedule_id'] ?>&fd=<?= (int)$calc['fine_days'] ?>&fa=<?= $effectiveFine ?>&ta=<?= $totalPayable ?>&pt=cash&tid=" class="ff-btn ff-btn-success" style="min-height:34px; font-size:13px;" onclick="return confirm('Confirm Cash collection of ₹<?= number_format($totalPayable, 2) ?>?');">Collect Cash</a>
                       </td>
                     </tr>
                   <?php endforeach; ?>
