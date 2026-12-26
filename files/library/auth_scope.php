@@ -132,6 +132,11 @@ function ff_ensure_must_change_password_columns(DatabaseClass $db): void
     }
     $done = true;
 
+    $flagFile = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'ff_schema_v3.ok';
+    if (is_file($flagFile)) {
+        return;
+    }
+
     try {
         $db->prepareAndExecute(
             "CREATE TABLE IF NOT EXISTS districts (
@@ -231,6 +236,7 @@ function ff_ensure_must_change_password_columns(DatabaseClass $db): void
             // Ignore if schema check/alter is not permitted
         }
     }
+    @file_put_contents($flagFile, '1');
 }
 
 function ff_is_staff_username_taken(DatabaseClass $db, string $username): bool
