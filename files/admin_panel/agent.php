@@ -1,12 +1,24 @@
 <?php
 include("admin-session-header.php");
 require_once("../library/password_reset_helper.php");
+require_once("../library/account_delete_helper.php");
 
 [$agScopeSql, $agScopeParams] = ff_branch_scope_clause('branch_id', $isSuperAdmin, $admin_district_branch_ids);
 
 $resetLink = '';
 $resetAgentName = '';
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reset_agent_id'])) {
+$statusMsg = '';
+$alertType = 'success';
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_agent_id'])) {
+    if (!ff_verify_csrf()) {
+        $statusMsg = 'Invalid or expired form token. Please refresh and try again.';
+        $alertType = 'danger';
+    } else {
+        $res = ff_delete_or_deactivate_account($db_class, 'agent', (int)$_POST['delete_agent_id'], (int)$uid, $isSuperAdmin);
+        $statusMsg = $res['message'];
+        $alertType = $res['ok'] ? 'success' : 'danger';
+    }
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reset_agent_id'])) {
     $aid = (int)$_POST['reset_agent_id'];
     $agRow = $db_class->fetchOnePrepared("SELECT agent_id, name, branch_id FROM agent WHERE agent_id = ? LIMIT 1", [$aid]);
     if ($agRow !== null && ff_can_access_branch($db_class, $utype, (int)$uid, $admin_district_id, $isSuperAdmin, (int)$agRow['branch_id'])) {
@@ -41,6 +53,12 @@ $agents = $db_class->fetchAllPrepared(
           <h1 style="margin:0; font-size:20px; font-weight:700; color:var(--ff-black);">Field Agents</h1>
           <a href="add-agent.php" class="ff-btn ff-btn-brand">+ Add Agent</a>
         </div>
+
+        <?php if ($statusMsg !== ''): ?>
+          <div class="ff-state <?= $alertType === 'danger' ? 'ff-state-danger' : 'ff-state-success' ?>" style="margin-bottom:16px;">
+            <?= htmlspecialchars($statusMsg) ?>
+          </div>
+        <?php endif; ?>
 
         <?php if ($resetLink !== ''): ?>
           <div class="ff-state ff-state-success" style="margin-bottom:16px;">
@@ -82,6 +100,13 @@ $agents = $db_class->fetchAllPrepared(
                           <input type="hidden" name="reset_agent_id" value="<?= (int)$ag['agent_id'] ?>">
                           <button type="submit" class="ff-btn ff-btn-outline ff-btn-sm">Reset Password</button>
                         </form>
+                        <?php if ($isSuperAdmin): ?>
+                          <form method="post" action="" style="display:inline; margin-left:6px;" onsubmit="return confirm('Delete this agent? If they have loan or collection history, they will be deactivated instead.');">
+                            <?= ff_csrf_field() ?>
+                            <input type="hidden" name="delete_agent_id" value="<?= (int)$ag['agent_id'] ?>">
+                            <button type="submit" class="ff-btn ff-btn-outline ff-btn-sm" style="color:var(--ff-danger);">Delete</button>
+                          </form>
+                        <?php endif; ?>
                       </td>
                     </tr>
                   <?php endforeach; ?>

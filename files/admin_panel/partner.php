@@ -2,6 +2,7 @@
 include("admin-session-header.php");
 ff_require_super_admin($isSuperAdmin, $db_class, $utype, $uid);
 require_once("../library/password_reset_helper.php");
+require_once("../library/account_delete_helper.php");
 
 function ff_admin_can_manage_partner(DatabaseClass $db, bool $isSuperAdmin, int $adminId, array $allowedBranchIds, int $partnerId): bool
 {
@@ -25,7 +26,16 @@ $alertType = 'success';
 $resetLink = '';
 $resetPartnerName = '';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reset_partner_id'])) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_partner_id'])) {
+    if (!ff_verify_csrf()) {
+        $statusMsg = 'Invalid or expired form token. Please refresh and try again.';
+        $alertType = 'error';
+    } else {
+        $res = ff_delete_or_deactivate_account($db_class, 'partner', (int)$_POST['delete_partner_id'], (int)$uid, $isSuperAdmin);
+        $statusMsg = $res['message'];
+        $alertType = $res['ok'] ? 'success' : 'error';
+    }
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reset_partner_id'])) {
     $pid = (int)$_POST['reset_partner_id'];
     if (!ff_admin_can_manage_partner($db_class, $isSuperAdmin, (int)$uid, $admin_district_branch_ids, $pid)) {
         ff_deny_access($db_class, $utype, (int)$uid, 'Partner belongs to another branch.', 'partner', $pid);
@@ -171,6 +181,13 @@ if ($isSuperAdmin) {
                                                                 <a href="partner.php?delete=<?php echo $pidHash; ?>" class="ff-btn ff-btn-outline ff-btn-sm" onclick="return confirm('Deactivate this partner?');">Deactivate</a>
                                                             <?php else: ?>
                                                                 <a href="partner.php?act=<?php echo $pidHash; ?>" class="ff-btn ff-btn-success ff-btn-sm" onclick="return confirm('Activate this partner?');">Activate</a>
+                                                            <?php endif; ?>
+                                                            <?php if ($isSuperAdmin): ?>
+                                                                <form method="post" action="" style="display:inline; margin-left:6px;" onsubmit="return confirm('Delete this partner? If they have deposit history, they will be deactivated instead.');">
+                                                                    <?php echo ff_csrf_field(); ?>
+                                                                    <input type="hidden" name="delete_partner_id" value="<?php echo (int)$p['partner_id']; ?>">
+                                                                    <button type="submit" class="ff-btn ff-btn-outline ff-btn-sm" style="color:var(--ff-danger);">Delete</button>
+                                                                </form>
                                                             <?php endif; ?>
                                                         </td>
                                                     </tr>

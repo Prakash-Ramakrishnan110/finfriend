@@ -1,6 +1,7 @@
 <?php
 include("admin-session-header.php");
 require_once("../library/security_helper.php");
+require_once("../library/account_delete_helper.php");
 
 $db_class->prepareAndExecute(
     "CREATE TABLE IF NOT EXISTS account_requests (
@@ -27,7 +28,18 @@ $branchAgents = $db_class->fetchAllPrepared(
 
 $reqNotice = '';
 $reqErr = '';
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reassign_cid'], $_POST['new_agent_id'])) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_customer_id'])) {
+    if (!ff_verify_csrf()) {
+        $reqErr = 'Invalid or expired form token. Please refresh and try again.';
+    } else {
+        $res = ff_delete_or_deactivate_account($db_class, 'customer', (int)$_POST['delete_customer_id'], (int)$uid, $isSuperAdmin);
+        if ($res['ok']) {
+            $reqNotice = htmlspecialchars($res['message']);
+        } else {
+            $reqErr = $res['message'];
+        }
+    }
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reassign_cid'], $_POST['new_agent_id'])) {
     if (!ff_verify_csrf()) {
         $reqErr = 'Invalid or expired form token. Please refresh and try again.';
     } else {
@@ -306,6 +318,13 @@ function ff_mask_aadhaar(string $aadhaar): string
                         <div style="display:flex; gap:6px; flex-wrap:wrap;">
                           <a href="view-customer.php?cid=<?= $cidHash ?>" class="ff-btn ff-btn-outline" style="min-height:34px; padding:4px 10px; font-size:13px;">View</a>
                           <a href="edit-customer.php?cid=<?= $cidHash ?>" class="ff-btn ff-btn-primary" style="min-height:34px; padding:4px 10px; font-size:13px;">Edit</a>
+                          <?php if ($isSuperAdmin): ?>
+                            <form method="post" action="" style="display:inline;" onsubmit="return confirm('Delete this customer? If they have loan history, they will be deactivated instead.');">
+                              <?= ff_csrf_field() ?>
+                              <input type="hidden" name="delete_customer_id" value="<?= (int)$c['customer_id'] ?>">
+                              <button type="submit" class="ff-btn ff-btn-outline" style="min-height:34px; padding:4px 10px; font-size:13px; color:var(--ff-danger);">Delete</button>
+                            </form>
+                          <?php endif; ?>
                         </div>
                       </td>
                     </tr>
