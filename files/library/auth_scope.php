@@ -132,7 +132,7 @@ function ff_ensure_must_change_password_columns(DatabaseClass $db): void
     }
     $done = true;
 
-    $flagFile = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'ff_schema_v4.ok';
+    $flagFile = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'ff_schema_v5.ok';
     if (is_file($flagFile)) {
         return;
     }
@@ -257,6 +257,18 @@ function ff_ensure_must_change_password_columns(DatabaseClass $db): void
         } catch (Throwable $e) {
             // Ignore if index creation is not permitted
         }
+    }
+    try {
+        $tSecret = $db->fetchOnePrepared("SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'admin' AND COLUMN_NAME = 'totp_secret' LIMIT 1");
+        if ($tSecret === null) {
+            $db->prepareAndExecute("ALTER TABLE admin ADD COLUMN totp_secret VARCHAR(64) NULL");
+        }
+        $tEnabled = $db->fetchOnePrepared("SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'admin' AND COLUMN_NAME = 'totp_enabled' LIMIT 1");
+        if ($tEnabled === null) {
+            $db->prepareAndExecute("ALTER TABLE admin ADD COLUMN totp_enabled TINYINT(1) NOT NULL DEFAULT 0");
+        }
+    } catch (Throwable $e) {
+        // Ignore if schema alter is not permitted
     }
     @file_put_contents($flagFile, '1');
 }
