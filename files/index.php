@@ -153,19 +153,47 @@ $apkSizeMb = $apkExists ? number_format(filesize($apkAbs) / (1024 * 1024), 1) . 
   <meta name="theme-color" content="#FD1717">
   <link rel="stylesheet" href="assets/css/finfriend-ui.css">
   <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
     .ff-landing-wrap {
+      width: 100%;
       min-height: 100vh;
       display: flex;
       flex-direction: column;
       background:
-        linear-gradient(135deg, rgba(17, 17, 17, 0.78), rgba(17, 17, 17, 0.58)),
-        url('assets/images/brand/auth-bg.jpg') center/cover no-repeat fixed;
+        linear-gradient(135deg, rgba(17, 17, 17, 0.74), rgba(17, 17, 17, 0.56)),
+        url('assets/images/brand/auth-bg.jpg') center/cover no-repeat fixed #111111;
     }
-    .ff-landing-main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 28px 16px; }
+    .ff-landing-main { flex: 1; width: 100%; display: flex; align-items: center; justify-content: center; padding: 28px 16px; }
     .ff-landing-card {
-      width: 100%; max-width: 460px; background: var(--ff-white);
+      width: 100%; max-width: 420px; background: var(--ff-white);
       border: 1px solid var(--ff-border); border-top: 4px solid var(--ff-brand);
-      border-radius: 18px; padding: 28px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.30);
+      border-radius: 16px; padding: 28px 24px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+    }
+    .ff-field { margin-bottom: 16px; }
+    .ff-field label {
+      display: block; font-size: 13px; font-weight: 600;
+      color: var(--ff-black); margin-bottom: 6px;
+    }
+    .ff-input-wrap { position: relative; display: flex; align-items: center; }
+    .ff-input {
+      width: 100%; min-height: 44px; padding: 10px 40px 10px 12px;
+      border: 1px solid var(--ff-border); border-radius: 10px;
+      font-size: 15px; background: var(--ff-white); color: var(--ff-black);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .ff-input:focus {
+      outline: none; border-color: var(--ff-black);
+      box-shadow: 0 0 0 3px rgba(17, 17, 17, 0.08);
+    }
+    .ff-eye-btn {
+      position: absolute; right: 8px; background: transparent; border: 0;
+      color: var(--ff-muted); cursor: pointer; padding: 6px; display: inline-flex; align-items: center;
     }
   </style>
 </head>
@@ -184,15 +212,20 @@ $apkSizeMb = $apkExists ? number_format(filesize($apkAbs) / (1024 * 1024), 1) . 
 
       <form method="post" action="index.php" autocomplete="off">
         <?= ff_csrf_field() ?>
-        <div style="margin-bottom:12px;">
-          <label style="display:block; font-size:13px; font-weight:600; margin-bottom:6px;">Username or Mobile Number</label>
-          <input type="text" name="username" class="form-control" value="<?= htmlspecialchars($usernameVal) ?>" required autofocus placeholder="Enter username or mobile">
+        <div class="ff-field">
+          <label for="ffStaffUser">Username or Mobile Number</label>
+          <input id="ffStaffUser" type="text" name="username" class="ff-input" style="padding-right:12px;" value="<?= htmlspecialchars($usernameVal) ?>" required autofocus placeholder="Enter username or mobile">
         </div>
-        <div style="margin-bottom:16px;">
-          <label style="display:block; font-size:13px; font-weight:600; margin-bottom:6px;">Password</label>
-          <input type="password" name="password" class="form-control" required placeholder="Enter password">
+        <div class="ff-field">
+          <label for="ffStaffPass">Password</label>
+          <div class="ff-input-wrap">
+            <input id="ffStaffPass" type="password" name="password" class="ff-input" required placeholder="Enter password">
+            <button type="button" class="ff-eye-btn" aria-label="Show password" onclick="var i=document.getElementById('ffStaffPass'); i.type = i.type === 'password' ? 'text' : 'password';">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
         </div>
-        <button type="submit" class="ff-btn ff-btn-brand ff-btn-block" style="min-height:44px; font-weight:700;">Sign In</button>
+        <button type="submit" class="ff-btn ff-btn-brand ff-btn-block" style="min-height:46px; font-weight:700; font-size:15px;">Sign In</button>
       </form>
 
       <div style="margin-top:18px; padding-top:14px; border-top:1px solid var(--ff-border); font-size:12px; color:var(--ff-muted); text-align:center;">
