@@ -134,38 +134,3 @@ function ff_delete_or_deactivate_account(DatabaseClass $db, string $role, int $t
 
     return ['ok' => false, 'action' => 'blocked', 'message' => 'Unsupported account role.'];
 }
-
-function ff_clear_all_non_super_admins(DatabaseClass $db, int $actorAdminId, bool $isSuperAdmin, string $password, string $confirmText): array
-{
-    if (!$isSuperAdmin) {
-        return ['ok' => false, 'message' => 'Only Super Admin can run this cleanup.'];
-    }
-    if (trim($confirmText) !== 'DELETE ALL') {
-        return ['ok' => false, 'message' => 'Please type DELETE ALL exactly to confirm.'];
-    }
-
-    $actor = $db->fetchOnePrepared(
-        "SELECT admin_id, users_login_password, users_type, users_active_sts FROM admin WHERE admin_id = ? LIMIT 1",
-        [$actorAdminId]
-    );
-    if ($actor === null || strcasecmp((string)$actor['users_type'], 'Super Admin') !== 0 || $actor['users_active_sts'] !== 'Y') {
-        return ['ok' => false, 'message' => 'Super Admin verification failed.'];
-    }
-    if ($password === '' || !DatabaseClass::verifyPassword($password, (string)$actor['users_login_password'])) {
-        return ['ok' => false, 'message' => 'Incorrect Super Admin password.'];
-    }
-
-    $db->prepareAndExecute("DELETE FROM admin_branches", []);
-    $db->prepareAndExecute("DELETE FROM partner", []);
-    $db->prepareAndExecute("DELETE FROM agent", []);
-    $db->prepareAndExecute("DELETE FROM customer", []);
-    $db->prepareAndExecute("DELETE FROM api_tokens", []);
-    $db->prepareAndExecute("DELETE FROM password_resets", []);
-    $db->prepareAndExecute("DELETE FROM admin WHERE users_type <> 'Super Admin'", []);
-
-    ff_audit_log($db, 'admin', $actorAdminId, 'clear_all_non_super_admins', 'system', $actorAdminId, [
-        'cleared_tables' => ['admin_branches', 'partner', 'agent', 'customer', 'api_tokens', 'password_resets', 'admin(!Super Admin)']
-    ]);
-
-    return ['ok' => true, 'message' => 'All District Admins, Partners, Agents, Customers, tokens, and reset links were deleted. Only Super Admin remains.'];
-}

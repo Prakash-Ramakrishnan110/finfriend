@@ -29,24 +29,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             ]);
             $statusMsg = 'Deposit #' . htmlspecialchars((string)$depRow['batch_id']) . ' deleted.';
         }
-    } elseif (isset($_POST['clear_all_deposits'])) {
-        $confirmText = trim((string)($_POST['confirm_text'] ?? ''));
-        $password = (string)($_POST['super_admin_password'] ?? '');
-        $actor = $db_class->fetchOnePrepared(
-            "SELECT admin_id, users_login_password, users_type, users_active_sts FROM admin WHERE admin_id = ? LIMIT 1",
-            [(int)$uid]
-        );
-        if ($confirmText !== 'DELETE ALL') {
-            $statusMsg = 'Please type DELETE ALL exactly to confirm.';
-            $alertType = 'danger';
-        } elseif ($actor === null || strcasecmp((string)$actor['users_type'], 'Super Admin') !== 0 || $actor['users_active_sts'] !== 'Y' || $password === '' || !DatabaseClass::verifyPassword($password, (string)$actor['users_login_password'])) {
-            $statusMsg = 'Incorrect Super Admin password.';
-            $alertType = 'danger';
-        } else {
-            $db_class->prepareAndExecute("DELETE FROM partner_investment", []);
-            ff_audit_log($db_class, $utype, (int)$uid, 'clear_all_partner_deposits', 'partner_investment', 0, []);
-            $statusMsg = 'All partner deposits were deleted.';
-        }
     }
 }
 
@@ -120,28 +102,6 @@ $deposits = $db_class->fetchAllPrepared(
             </div>
           <?php endif; ?>
         </section>
-
-        <?php if ($isSuperAdmin && count($deposits) > 0): ?>
-          <section class="ff-card" style="margin-top:20px; border-left:4px solid var(--ff-danger);">
-            <h2 style="margin:0 0 6px 0; font-size:16px; font-weight:700; color:var(--ff-danger);">Danger Zone: Clear All Partner Deposits</h2>
-            <p style="margin:0 0 14px 0; font-size:13px; color:var(--ff-muted);">
-              Permanently deletes all partner deposit records.
-            </p>
-            <form method="post" action="" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;" onsubmit="return confirm('Are you sure? This will permanently delete all partner deposits.');">
-              <?= ff_csrf_field() ?>
-              <input type="hidden" name="clear_all_deposits" value="1">
-              <div style="flex:1; min-width:200px;">
-                <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">Super Admin Password</label>
-                <input type="password" name="super_admin_password" class="form-control" placeholder="Enter your password" required>
-              </div>
-              <div style="flex:1; min-width:180px;">
-                <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">Type <code>DELETE ALL</code> to confirm</label>
-                <input type="text" name="confirm_text" class="form-control" placeholder="DELETE ALL" required>
-              </div>
-              <button type="submit" class="ff-btn ff-btn-danger">Clear All Deposits</button>
-            </form>
-          </section>
-        <?php endif; ?>
       </div>
     </div>
   </div>

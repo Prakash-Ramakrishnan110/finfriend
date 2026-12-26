@@ -14,16 +14,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $res = ff_delete_or_deactivate_account($db_class, 'admin', (int)$_POST['delete_admin_id'], (int)$uid, $isSuperAdmin);
         $statusMsg = $res['message'];
         $alertType = $res['ok'] ? 'success' : 'danger';
-    } elseif (isset($_POST['clear_all_accounts'])) {
-        $res = ff_clear_all_non_super_admins(
-            $db_class,
-            (int)$uid,
-            $isSuperAdmin,
-            (string)($_POST['super_admin_password'] ?? ''),
-            (string)($_POST['confirm_text'] ?? '')
-        );
-        $statusMsg = $res['message'];
-        $alertType = $res['ok'] ? 'success' : 'danger';
     }
 }
 
@@ -97,26 +87,6 @@ $admins = $db_class->fetchAllPrepared(
               </table>
             </div>
           <?php endif; ?>
-        </section>
-
-        <section class="ff-card" style="margin-top:20px; border-left:4px solid var(--ff-danger);">
-          <h2 style="margin:0 0 6px 0; font-size:16px; font-weight:700; color:var(--ff-danger);">Danger Zone: Clear All Non-Super-Admin Accounts</h2>
-          <p style="margin:0 0 14px 0; font-size:13px; color:var(--ff-muted);">
-            Removes all District Admins, Partners, Agents, Customers, API tokens, and password reset links. Only your <strong>Super Admin</strong> account will remain.
-          </p>
-          <form method="post" action="" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;" onsubmit="return confirm('Are you sure? This will permanently delete all District Admins, Partners, Agents, and Customers.');">
-            <?= ff_csrf_field() ?>
-            <input type="hidden" name="clear_all_accounts" value="1">
-            <div style="flex:1; min-width:200px;">
-              <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">Super Admin Password</label>
-              <input type="password" name="super_admin_password" class="form-control" placeholder="Enter your password" required>
-            </div>
-            <div style="flex:1; min-width:180px;">
-              <label style="display:block; font-size:12px; font-weight:600; margin-bottom:4px;">Type <code>DELETE ALL</code> to confirm</label>
-              <input type="text" name="confirm_text" class="form-control" placeholder="DELETE ALL" required>
-            </div>
-            <button type="submit" class="ff-btn ff-btn-danger">Clear All Accounts</button>
-          </form>
         </section>
       </div>
     </div>
