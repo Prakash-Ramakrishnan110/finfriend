@@ -25,21 +25,21 @@ $branches = $db_class->fetchAllPrepared(
                         <div class="ff-center-wrap">
                             <div class="ff-page-head">
                                 <div>
-                                    <h1>My Branches / Outlets (View Only)</h1>
-                                    <p>Branches assigned to your Partner account across districts (managed by Super Admin)</p>
+                                    <h1>My Districts (View Only)</h1>
+                                    <p>Districts assigned to your Partner account (managed by Super Admin)</p>
                                 </div>
                             </div>
 
                             <div class="ff-card">
                                 <div class="ff-card-header">
-                                    <h3 class="ff-card-title">Assigned Branches (<?php echo count($branches); ?>)</h3>
+                                    <h3 class="ff-card-title">Assigned Districts (<?php echo count($branches); ?>)</h3>
                                 </div>
                                 <div class="ff-table-wrap">
                                     <table class="ff-table">
                                         <thead>
                                             <tr>
-                                                <th>Outlet</th>
                                                 <th>District</th>
+                                                <th>Code</th>
                                                 <th>Phone</th>
                                                 <th>Address</th>
                                                 <th>Status</th>
@@ -47,19 +47,14 @@ $branches = $db_class->fetchAllPrepared(
                                         </thead>
                                         <tbody>
                                             <?php if (empty($branches)): ?>
-                                                <tr><td colspan="5" class="text-center text-muted py-4">No branches assigned yet.</td></tr>
+                                                <tr><td colspan="5" class="text-center text-muted py-4">No districts assigned yet.</td></tr>
                                             <?php else: ?>
                                                 <?php foreach ($branches as $b):
                                                     $isActive = ($b['active_sts'] ?? '') === 'Y';
                                                 ?>
                                                     <tr>
-                                                        <td data-label="Outlet" class="fw-semibold">
-                                                            <?php echo htmlspecialchars((string)$b['name']); ?>
-                                                            <?php if (!empty($b['outlet_code'])): ?>
-                                                                <br><small class="text-muted"><?php echo htmlspecialchars((string)$b['outlet_code']); ?></small>
-                                                            <?php endif; ?>
-                                                        </td>
-                                                        <td data-label="District"><?php echo htmlspecialchars((string)($b['district_name'] ?? '-')); ?></td>
+                                                        <td data-label="District" class="fw-semibold"><?php echo htmlspecialchars((string)($b['district_name'] ?: $b['name'])); ?></td>
+                                                        <td data-label="Code"><?php echo htmlspecialchars((string)($b['outlet_code'] ?: '-')); ?></td>
                                                         <td data-label="Phone"><?php echo htmlspecialchars((string)$b['mobileno']); ?></td>
                                                         <td data-label="Address"><?php echo htmlspecialchars((string)$b['address']); ?></td>
                                                         <td data-label="Status">
