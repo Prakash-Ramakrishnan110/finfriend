@@ -141,6 +141,13 @@ function ff_ensure_must_change_password_columns(DatabaseClass $db): void
             if ($col === null) {
                 $db->prepareAndExecute("ALTER TABLE `{$tbl}` ADD COLUMN must_change_password TINYINT(1) NOT NULL DEFAULT 0");
             }
+            $svCol = $db->fetchOnePrepared(
+                "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = 'session_version' LIMIT 1",
+                [$tbl]
+            );
+            if ($svCol === null) {
+                $db->prepareAndExecute("ALTER TABLE `{$tbl}` ADD COLUMN session_version INT NOT NULL DEFAULT 1");
+            }
         } catch (Throwable $e) {
             // Ignore if schema check/alter is not permitted
         }
