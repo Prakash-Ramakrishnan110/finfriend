@@ -304,11 +304,17 @@ function deletequery($input_query)
 //Start -- Db Connection close	
 public function __destruct() 
 {
-    $this->connection->close();
+    if ($this->lazyMysqli !== null) {
+        $this->lazyMysqli->close();
+        $this->lazyMysqli = null;
+    }
 }
 function dbclose() 
 {
-    $this->connection->close();
+    if ($this->lazyMysqli !== null) {
+        $this->lazyMysqli->close();
+        $this->lazyMysqli = null;
+    }
 }
 //End -- Db Connection close
 
