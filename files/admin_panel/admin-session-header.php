@@ -33,10 +33,8 @@ if (!$isSuperAdmin && $admin_district_id <= 0 && $admin_branch_id > 0) {
     $bDist = $db_class->fetchOnePrepared("SELECT district_id FROM branch WHERE branch_id = ? LIMIT 1", [$admin_branch_id]);
     $admin_district_id = $bDist ? (int)$bDist['district_id'] : 0;
 }
-$admin_district_branch_ids = $isSuperAdmin ? [] : ff_district_branch_ids($db_class, $admin_district_id);
-if (!$isSuperAdmin && count($admin_district_branch_ids) === 0 && $admin_branch_id > 0) {
-    $admin_district_branch_ids = [$admin_branch_id];
-}
+$admin_district_branch_ids = $isSuperAdmin ? [] : ff_admin_branch_ids($db_class, $uid, $admin_district_id, $admin_branch_id);
+$admin_allowed_branch_ids = $admin_district_branch_ids;
 $_SESSION['admin_branch_id'] = $admin_branch_id;
 $_SESSION['admin_district_id'] = $admin_district_id;
 $_SESSION['admin_role'] = $adminRole;

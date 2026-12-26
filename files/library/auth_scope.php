@@ -43,6 +43,23 @@ function ff_district_branch_ids(DatabaseClass $db, int $districtId): array
     return array_map(static fn(array $r): int => (int)$r['branch_id'], $rows);
 }
 
+function ff_admin_branch_ids(DatabaseClass $db, int $adminId, int $fallbackDistrictId = 0, int $fallbackBranchId = 0): array
+{
+    if ($adminId > 0) {
+        $rows = $db->fetchAllPrepared(
+            "SELECT branch_id FROM admin_branches WHERE admin_id = ?",
+            [$adminId]
+        );
+        if (count($rows) > 0) {
+            return array_values(array_unique(array_map(static fn(array $r): int => (int)$r['branch_id'], $rows)));
+        }
+    }
+    if ($fallbackDistrictId > 0) {
+        return ff_district_branch_ids($db, $fallbackDistrictId);
+    }
+    return $fallbackBranchId > 0 ? [$fallbackBranchId] : [];
+}
+
 function ff_branch_scope_clause(string $column, bool $isSuperAdmin, array $allowedBranchIds): array
 {
     if ($isSuperAdmin) {
@@ -71,10 +88,8 @@ function ff_can_access_branch(
         if ($isSuperAdmin) {
             return true;
         }
-        if ($actorDistrictId > 0) {
-            return in_array($branchId, ff_district_branch_ids($db, $actorDistrictId), true);
-        }
-        return $branchId === (int)($_SESSION['admin_branch_id'] ?? 0);
+        $allowed = ff_admin_branch_ids($db, $actorId, $actorDistrictId, (int)($_SESSION['admin_branch_id'] ?? 0));
+        return in_array($branchId, $allowed, true);
     }
     if ($actorType === 'partner') {
         return in_array($branchId, ff_partner_branch_ids($db, $actorId), true);
@@ -97,10 +112,8 @@ function ff_can_access_customer(
             return true;
         }
         $did = $actorDistrictId > 0 ? $actorDistrictId : (int)($_SESSION['admin_district_id'] ?? 0);
-        if ($did > 0) {
-            return in_array($custBranchId, ff_district_branch_ids($db, $did), true);
-        }
-        return $custBranchId === $actorBranchId;
+        $allowed = ff_admin_branch_ids($db, $actorId, $did, $actorBranchId);
+        return in_array($custBranchId, $allowed, true);
     }
     if ($actorType === 'agent') {
         return (int)($customer['agent_id'] ?? 0) === $actorId;

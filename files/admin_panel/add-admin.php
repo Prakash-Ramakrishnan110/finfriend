@@ -3,7 +3,15 @@ include("admin-session-header.php");
 ff_require_super_admin($isSuperAdmin, $db_class, $utype, $uid);
 
 $districts = $db_class->fetchAllPrepared("SELECT district_id, name FROM districts WHERE active_sts = 'Y' ORDER BY name ASC");
+$allBranches = $db_class->fetchAllPrepared(
+    "SELECT b.branch_id, b.name, d.name AS district_name
+     FROM branch b
+     LEFT JOIN districts d ON d.district_id = b.district_id
+     WHERE b.active_sts = 'Y'
+     ORDER BY d.name ASC, b.name ASC"
+);
 $districtId = (int)($_POST['district_id'] ?? 0);
+$selectedBranchIds = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['branch_ids'] ?? [])), static fn(int $id): bool => $id > 0)));
 $districtErr = '';
 
 $clientname = '';
@@ -82,8 +90,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $ut = $validation_class->test_input(trim($_POST["ut"]));
     }
 
-    if (strcasecmp($ut, 'Super Admin') !== 0 && $districtId <= 0) {
-        $districtErr = "Choose a District";
+    if (strcasecmp($ut, 'Super Admin') !== 0 && count($selectedBranchIds) === 0 && $districtId <= 0) {
+        $districtErr = "Select at least one Branch (or a District)";
     }
 
     if ($clientnameErr === '' && $mobilenoErr === '' && $emailidErr === '' && $addressErr === '' && $unErr === '' && $pwdErr === '' && $utErr === '' && $districtErr === '') {
@@ -94,10 +102,17 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $pwdHash = DatabaseClass::hashPassword($pwd);
         $firstBranch = 0;
         if (strcasecmp($ut, 'Super Admin') !== 0) {
-            $bRow = $db_class->fetchOnePrepared("SELECT branch_id FROM branch WHERE district_id = ? ORDER BY branch_id ASC LIMIT 1", [$districtId]);
-            $firstBranch = $bRow ? (int)$bRow['branch_id'] : 0;
+            if (count($selectedBranchIds) === 0 && $districtId > 0) {
+                $selectedBranchIds = ff_district_branch_ids($db_class, $districtId);
+            }
+            $firstBranch = $selectedBranchIds[0] ?? 0;
+            if ($districtId <= 0 && $firstBranch > 0) {
+                $bRow = $db_class->fetchOnePrepared("SELECT district_id FROM branch WHERE branch_id = ? LIMIT 1", [$firstBranch]);
+                $districtId = $bRow ? (int)$bRow['district_id'] : 0;
+            }
         } else {
             $districtId = 0;
+            $selectedBranchIds = [];
         }
 
         $db_class->prepareAndExecute(
@@ -126,7 +141,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             ]
         );
         $newAdmId = (int)$db_class->lastInsertId();
-        ff_audit_log($db_class, $utype, (int)$uid, 'admin_created', 'admin', $newAdmId, ['role' => $ut, 'district_id' => $districtId]);
+        foreach ($selectedBranchIds as $assignBid) {
+            $db_class->prepareAndExecute(
+                "INSERT IGNORE INTO admin_branches (admin_id, branch_id) VALUES (?, ?)",
+                [$newAdmId, $assignBid]
+            );
+        }
+        ff_audit_log($db_class, $utype, (int)$uid, 'admin_created', 'admin', $newAdmId, ['role' => $ut, 'district_id' => $districtId, 'branch_ids' => $selectedBranchIds]);
 
         header("Location: admin.php?status=" . urlencode("Admin Created - " . $clientname));
         exit();
@@ -199,13 +220,15 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                                     <div class="ff-grid-2">
                                         <div class="form-group mb-3">
-                                            <label class="form-label fw-semibold">District (for District Admin)</label>
-                                            <select class="form-select" name="district_id">
-                                                <option value="0">-- None (Super Admin only) --</option>
-                                                <?php foreach ($districts as $dist): ?>
-                                                    <option value="<?= (int)$dist['district_id'] ?>" <?= $districtId === (int)$dist['district_id'] ? 'selected' : '' ?>><?= htmlspecialchars((string)$dist['name']) ?></option>
+                                            <label class="form-label fw-semibold">Assign Branches (1, 2, 3+ Branches)</label>
+                                            <div style="max-height:140px; overflow:auto; border:1px solid var(--ff-border); border-radius:8px; padding:8px; background:var(--ff-bg);">
+                                                <?php foreach ($allBranches as $br): ?>
+                                                    <label style="display:flex; align-items:center; gap:8px; margin-bottom:4px; font-size:13px; cursor:pointer;">
+                                                        <input type="checkbox" name="branch_ids[]" value="<?= (int)$br['branch_id'] ?>" <?= in_array((int)$br['branch_id'], $selectedBranchIds, true) ? 'checked' : '' ?>>
+                                                        <span><?= htmlspecialchars((string)$br['name']) ?> <small class="text-muted">(<?= htmlspecialchars((string)($br['district_name'] ?? '-')) ?>)</small></span>
+                                                    </label>
                                                 <?php endforeach; ?>
-                                            </select>
+                                            </div>
                                             <?php if ($districtErr !== ''): ?><span class="text-danger small"><?php echo htmlspecialchars($districtErr); ?></span><?php endif; ?>
                                         </div>
                                         <div class="form-group mb-3">

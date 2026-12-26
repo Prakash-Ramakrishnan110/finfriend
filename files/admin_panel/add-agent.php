@@ -1,6 +1,13 @@
 <?php
 include("admin-session-header.php");
 
+[$bScopeSql, $bScopeParams] = ff_branch_scope_clause('branch_id', $isSuperAdmin, $admin_district_branch_ids);
+$allowedBranches = $db_class->fetchAllPrepared(
+    "SELECT branch_id, name FROM branch WHERE active_sts = 'Y' AND {$bScopeSql} ORDER BY name ASC",
+    $bScopeParams
+);
+$selectedBranchId = (int)($_POST['branch_id'] ?? ($allowedBranches[0]['branch_id'] ?? $admin_branch_id));
+
 $name = '';
 $mn = '';
 $email = '';
@@ -32,6 +39,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     if ($name === '' || !preg_match('/^\d{10}$/', $mn) || $un === '' || $pwd === '') {
         $err = "Name, 10-digit Mobile Number, Username, and Password are required.";
+    } elseif ($selectedBranchId <= 0 || !ff_can_access_branch($db_class, $utype, (int)$uid, $admin_district_id, $isSuperAdmin, $selectedBranchId)) {
+        ff_deny_access($db_class, $utype, (int)$uid, 'Cannot create Agent in a branch outside your assigned branches.', 'branch', $selectedBranchId);
     } else {
         $existing = $db_class->fetchOnePrepared(
             "SELECT agent_id FROM agent WHERE username = ? OR mobileno = ? LIMIT 1",
@@ -69,7 +78,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     $pan, $aadhar,
                     $d, $t, $utype, $uid,
                     $d, $t, $utype, $uid,
-                    $d, $t, (int)$admin_branch_id
+                    $d, $t, $selectedBranchId
                 ]
             );
             header("Location: agent.php?r=1");
@@ -101,6 +110,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
           <form method="post" action="" onsubmit="var b=this.querySelector('button[type=submit]');b.disabled=true;b.textContent='Creating...';">
             <div class="ff-grid-2">
+              <div>
+                <label style="display:block; font-size:13px; font-weight:600; margin-bottom:6px;">Branch *</label>
+                <select name="branch_id" class="form-select" required>
+                  <?php foreach ($allowedBranches as $ab): ?>
+                    <option value="<?= (int)$ab['branch_id'] ?>" <?= $selectedBranchId === (int)$ab['branch_id'] ? 'selected' : '' ?>><?= htmlspecialchars((string)$ab['name']) ?></option>
+                  <?php endforeach; ?>
+                </select>
+              </div>
               <div>
                 <label style="display:block; font-size:13px; font-weight:600; margin-bottom:6px;">Full Name *</label>
                 <input type="text" name="name" class="form-control" value="<?= htmlspecialchars($name) ?>" required>
