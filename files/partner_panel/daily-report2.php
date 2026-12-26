@@ -5,8 +5,10 @@ $agent = trim((string)($_REQUEST['agent'] ?? ''));
 $fd = trim((string)($_REQUEST['fd'] ?? date('Y-m-d')));
 $td = trim((string)($_REQUEST['td'] ?? date('Y-m-d')));
 
-$where = "lc.collection_status = 'paid' AND lc.loan_paid_date BETWEEN ? AND ?";
-$params = [$fd, $td];
+$partnerBranches = ff_partner_branch_ids($db_class, (int)$uid);
+[$bScopeSql, $bScopeParams] = ff_branch_scope_clause('lc.branch_id', false, $partnerBranches);
+$where = "lc.collection_status = 'paid' AND lc.loan_paid_date BETWEEN ? AND ? AND {$bScopeSql}";
+$params = array_merge([$fd, $td], $bScopeParams);
 if ($agent !== '') {
     $where .= " AND lc.loan_paid_by_id = ?";
     $params[] = $agent;

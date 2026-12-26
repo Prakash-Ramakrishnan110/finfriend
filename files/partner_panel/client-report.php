@@ -1,9 +1,11 @@
 <?php
 include("admin-session-header.php");
 
+$partnerBranches = ff_partner_branch_ids($db_class, (int)$uid);
+[$bScopeSql, $bScopeParams] = ff_branch_scope_clause('c.branch_id', false, $partnerBranches);
 $q = trim((string)($_GET['q'] ?? ''));
-$where = "c.deleted_at IS NULL";
-$params = [];
+$where = "c.deleted_at IS NULL AND {$bScopeSql}";
+$params = $bScopeParams;
 if ($q !== '') {
     $where .= " AND (c.name LIKE ? OR c.mobileno LIKE ?)";
     $params[] = "%$q%";

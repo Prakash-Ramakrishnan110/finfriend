@@ -4,6 +4,8 @@ include("admin-session-header.php");
 $fd = trim((string)($_GET['fd'] ?? date('Y-m-01')));
 $td = trim((string)($_GET['td'] ?? date('Y-m-d')));
 
+$partnerBranches = ff_partner_branch_ids($db_class, (int)$uid);
+[$bScopeSql, $bScopeParams] = ff_branch_scope_clause('a.branch_id', false, $partnerBranches);
 $rows = $db_class->fetchAllPrepared(
     "SELECT a.agent_id, a.name AS agent_name, a.mobileno, b.name AS branch_name,
             COUNT(lc.loan_collection_id) AS txn_count,
@@ -15,10 +17,10 @@ $rows = $db_class->fetchAllPrepared(
      LEFT JOIN loan_collection lc ON lc.loan_paid_by_id = a.agent_id
            AND lc.collection_status = 'paid'
            AND lc.loan_paid_date BETWEEN ? AND ?
-     WHERE a.active_sts = 'Y'
+     WHERE a.active_sts = 'Y' AND {$bScopeSql}
      GROUP BY a.agent_id
      ORDER BY grand_total DESC",
-    [$fd, $td]
+    array_merge([$fd, $td], $bScopeParams)
 );
 
 if (($_GET['export'] ?? '') === 'csv') {
