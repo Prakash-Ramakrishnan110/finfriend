@@ -15,10 +15,20 @@ $db_class->prepareAndExecute(
         address TEXT NOT NULL,
         pincode VARCHAR(10) NOT NULL,
         work VARCHAR(120) NOT NULL DEFAULT '',
+        district_id INT NOT NULL DEFAULT 0,
+        branch_id INT NOT NULL DEFAULT 0,
         status VARCHAR(20) NOT NULL DEFAULT 'pending',
         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
     )"
 );
+try {
+    $db_class->prepareAndExecute("ALTER TABLE account_requests ADD COLUMN district_id INT NOT NULL DEFAULT 0 AFTER work");
+} catch (Throwable $e) {
+}
+try {
+    $db_class->prepareAndExecute("ALTER TABLE account_requests ADD COLUMN branch_id INT NOT NULL DEFAULT 0 AFTER district_id");
+} catch (Throwable $e) {
+}
 
 [$scopeAgentsSql, $scopeAgentsParams] = ff_branch_scope_clause('branch_id', $isSuperAdmin, $admin_district_branch_ids);
 $branchAgents = $db_class->fetchAllPrepared(
@@ -68,6 +78,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_customer_id'])
         $reqId = (int)$_POST['req_id'];
         $reqAction = (string)$_POST['req_action'];
         $reqRow = $db_class->fetchOnePrepared("SELECT * FROM account_requests WHERE id = ? AND status = 'pending' LIMIT 1", [$reqId]);
+        if ($reqRow !== null && !$isSuperAdmin) {
+            $rBid = (int)($reqRow['branch_id'] ?? 0);
+            $rDid = (int)($reqRow['district_id'] ?? 0);
+            $allowedByBranch = ($rBid > 0 && in_array($rBid, $admin_district_branch_ids, true));
+            $allowedByDist = ($rBid === 0 && $rDid > 0 && $rDid === (int)$admin_district_id);
+            $unassigned = ($rBid === 0 && $rDid === 0);
+            if (!$allowedByBranch && !$allowedByDist && !$unassigned) {
+                ff_deny_access($db_class, $utype, (int)$uid, 'Account request belongs to another district.', 'account_requests', $reqId);
+            }
+        }
         if ($reqRow !== null) {
             if ($reqAction === 'reject') {
                 $db_class->prepareAndExecute("UPDATE account_requests SET status = 'rejected' WHERE id = ?", [$reqId]);
@@ -133,7 +153,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_customer_id'])
     }
 }
 
-$appRequests = $db_class->fetchAllPrepared("SELECT * FROM account_requests WHERE status = 'pending' ORDER BY id DESC LIMIT 50");
+if ($isSuperAdmin) {
+    $appRequests = $db_class->fetchAllPrepared(
+        "SELECT ar.*, d.name AS district_name, b.name AS branch_name
+         FROM account_requests ar
+         LEFT JOIN districts d ON d.district_id = ar.district_id
+         LEFT JOIN branch b ON b.branch_id = ar.branch_id
+         WHERE ar.status = 'pending'
+         ORDER BY ar.id DESC
+         LIMIT 50"
+    );
+} else {
+    [$arBrSql, $arBrParams] = ff_branch_scope_clause('ar.branch_id', false, $admin_district_branch_ids);
+    $appRequests = $db_class->fetchAllPrepared(
+        "SELECT ar.*, d.name AS district_name, b.name AS branch_name
+         FROM account_requests ar
+         LEFT JOIN districts d ON d.district_id = ar.district_id
+         LEFT JOIN branch b ON b.branch_id = ar.branch_id
+         WHERE ar.status = 'pending'
+           AND (
+             {$arBrSql}
+             OR (ar.branch_id = 0 AND ar.district_id = ?)
+             OR (ar.branch_id = 0 AND ar.district_id = 0)
+           )
+         ORDER BY ar.id DESC
+         LIMIT 50",
+        array_merge($arBrParams, [(int)$admin_district_id])
+    );
+}
 
 $q = trim((string)($_GET['q'] ?? ''));
 $kycFilter = (string)($_GET['kyc'] ?? 'all');
@@ -208,13 +255,23 @@ function ff_mask_aadhaar(string $aadhaar): string
             <div class="ff-table-wrap">
               <table class="ff-table">
                 <thead>
-                  <tr><th>Req #</th><th>Name</th><th>Mobile</th><th>Aadhaar</th><th>PAN</th><th>Address / PIN</th><th>Actions</th></tr>
+                  <tr><th>Req #</th><th>Name</th><th>District / Branch</th><th>Mobile</th><th>Aadhaar</th><th>PAN</th><th>Address / PIN</th><th>Actions</th></tr>
                 </thead>
                 <tbody>
                   <?php foreach ($appRequests as $ar): ?>
                     <tr>
                       <td data-label="Req #"><strong>#REQ-<?= (int)$ar['id'] ?></strong></td>
                       <td data-label="Name"><strong><?= htmlspecialchars((string)$ar['name']) ?></strong><?php if (!empty($ar['work'])): ?><div style="font-size:12px; color:var(--ff-muted);"><?= htmlspecialchars((string)$ar['work']) ?></div><?php endif; ?></td>
+                      <td data-label="District / Branch">
+                        <?php if (!empty($ar['district_name'])): ?>
+                          <strong><?= htmlspecialchars((string)$ar['district_name']) ?></strong>
+                          <?php if (!empty($ar['branch_name']) && $ar['branch_name'] !== $ar['district_name']): ?>
+                            <div style="font-size:12px; color:var(--ff-muted);"><?= htmlspecialchars((string)$ar['branch_name']) ?></div>
+                          <?php endif; ?>
+                        <?php else: ?>
+                          <span style="color:var(--ff-muted);">Unassigned</span>
+                        <?php endif; ?>
+                      </td>
                       <td data-label="Mobile"><?= htmlspecialchars((string)$ar['mobileno']) ?></td>
                       <td data-label="Aadhaar"><?= htmlspecialchars(ff_mask_aadhaar((string)$ar['aadhar_no'])) ?></td>
                       <td data-label="PAN"><?= !empty($ar['pan_no']) ? htmlspecialchars((string)$ar['pan_no']) : '<span style="color:var(--ff-muted);">-</span>' ?></td>

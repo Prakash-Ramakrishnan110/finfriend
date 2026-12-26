@@ -1454,10 +1454,70 @@ class _AccountRequestScreenState extends State<AccountRequestScreen> {
   final _workCtrl = TextEditingController();
 
   bool _loading = false;
+  bool _loadingDistricts = true;
   String? _error;
   int? _requestId;
+  List<Map<String, dynamic>> _districts = [];
+  int? _selectedDistrictId;
+  int? _selectedBranchId;
 
   static const String _defaultWhatsapp = '917418132954';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDistricts();
+  }
+
+  Future<void> _loadDistricts() async {
+    try {
+      final res = await ApiClient.get('districts.php');
+      if (!mounted) return;
+      if (res['ok'] == true && res['districts'] is List) {
+        final list = (res['districts'] as List)
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+        setState(() {
+          _districts = list;
+          if (list.length == 1) {
+            _selectedDistrictId = (list.first['district_id'] as num?)?.toInt();
+            final brs = _branchesForSelected();
+            if (brs.isNotEmpty) {
+              _selectedBranchId = (brs.first['branch_id'] as num?)?.toInt();
+            }
+          }
+          _loadingDistricts = false;
+        });
+        return;
+      }
+    } catch (_) {}
+    if (mounted) {
+      setState(() => _loadingDistricts = false);
+    }
+  }
+
+  List<Map<String, dynamic>> _branchesForSelected() {
+    if (_selectedDistrictId == null) return const [];
+    for (final d in _districts) {
+      if ((d['district_id'] as num?)?.toInt() == _selectedDistrictId) {
+        final raw = d['branches'];
+        if (raw is List) {
+          return raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        }
+      }
+    }
+    return const [];
+  }
+
+  String _selectedDistrictLabel() {
+    for (final d in _districts) {
+      if ((d['district_id'] as num?)?.toInt() == _selectedDistrictId) {
+        return (d['name'] ?? '').toString();
+      }
+    }
+    return '';
+  }
 
   Future<void> _submit() async {
     setState(() {
@@ -1470,6 +1530,14 @@ class _AccountRequestScreenState extends State<AccountRequestScreen> {
     final pan = _panCtrl.text.trim().toUpperCase();
     final addr = _addrCtrl.text.trim();
     final pin = _pinCtrl.text.trim();
+
+    if (_districts.isNotEmpty && _selectedDistrictId == null) {
+      setState(() {
+        _error = 'Please select your District.';
+        _loading = false;
+      });
+      return;
+    }
 
     if (name.isEmpty || mobile.length != 10 || aadhar.length != 12 || addr.isEmpty || pin.length != 6) {
       setState(() {
@@ -1490,6 +1558,8 @@ class _AccountRequestScreenState extends State<AccountRequestScreen> {
         'address': addr,
         'pincode': pin,
         'work': _workCtrl.text.trim(),
+        'district_id': _selectedDistrictId ?? 0,
+        'branch_id': _selectedBranchId ?? 0,
       });
       if (res['ok'] == true) {
         setState(() => _requestId = (res['request_id'] as num?)?.toInt() ?? 1);
@@ -1504,8 +1574,10 @@ class _AccountRequestScreenState extends State<AccountRequestScreen> {
   }
 
   Future<void> _sendOnWhatsapp() async {
+    final distName = _selectedDistrictLabel();
     final text = Uri.encodeComponent(
       'New Account Request #REQ-$_requestId\n'
+      '${distName.isNotEmpty ? 'District: $distName\n' : ''}'
       'Name: ${_nameCtrl.text.trim()}\n'
       'Mobile: ${_mobileCtrl.text.trim()}\n'
       'Aadhaar: ${_aadharCtrl.text.trim()}\n'
@@ -1586,6 +1658,45 @@ class _AccountRequestScreenState extends State<AccountRequestScreen> {
                             child: Text(_error!, style: const TextStyle(color: DevasenaColors.danger, fontSize: 12, fontWeight: FontWeight.w600)),
                           ),
                           const SizedBox(height: 12),
+                        ],
+                        if (_loadingDistricts) ...[
+                          const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 8),
+                            child: LinearProgressIndicator(minHeight: 2),
+                          ),
+                        ] else if (_districts.isNotEmpty) ...[
+                          DropdownButtonFormField<int>(
+                            value: _selectedDistrictId,
+                            decoration: const InputDecoration(labelText: 'Select District *', border: OutlineInputBorder(), isDense: true),
+                            items: _districts
+                                .map((d) => DropdownMenuItem<int>(
+                                      value: (d['district_id'] as num?)?.toInt(),
+                                      child: Text((d['name'] ?? '').toString()),
+                                    ))
+                                .toList(),
+                            onChanged: (val) {
+                              setState(() {
+                                _selectedDistrictId = val;
+                                final brs = _branchesForSelected();
+                                _selectedBranchId = brs.length == 1 ? (brs.first['branch_id'] as num?)?.toInt() : null;
+                              });
+                            },
+                          ),
+                          const SizedBox(height: 10),
+                          if (_branchesForSelected().length > 1) ...[
+                            DropdownButtonFormField<int>(
+                              value: _selectedBranchId,
+                              decoration: const InputDecoration(labelText: 'Select Branch / Area', border: OutlineInputBorder(), isDense: true),
+                              items: _branchesForSelected()
+                                  .map((b) => DropdownMenuItem<int>(
+                                        value: (b['branch_id'] as num?)?.toInt(),
+                                        child: Text((b['name'] ?? '').toString()),
+                                      ))
+                                  .toList(),
+                              onChanged: (val) => setState(() => _selectedBranchId = val),
+                            ),
+                            const SizedBox(height: 10),
+                          ],
                         ],
                         TextField(controller: _nameCtrl, decoration: const InputDecoration(labelText: 'Full Name *', border: OutlineInputBorder(), isDense: true)),
                         const SizedBox(height: 10),

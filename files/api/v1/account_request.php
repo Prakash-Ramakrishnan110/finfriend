@@ -17,6 +17,8 @@ $db_class->prepareAndExecute(
         address TEXT NOT NULL,
         pincode VARCHAR(10) NOT NULL,
         work VARCHAR(120) NOT NULL DEFAULT '',
+        district_id INT NOT NULL DEFAULT 0,
+        branch_id INT NOT NULL DEFAULT 0,
         status VARCHAR(20) NOT NULL DEFAULT 'pending',
         created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
     )"
@@ -30,6 +32,14 @@ try {
     $db_class->prepareAndExecute("ALTER TABLE account_requests ADD COLUMN pan_no VARCHAR(20) NOT NULL DEFAULT '' AFTER aadhar_no");
 } catch (Throwable $e) {
 }
+try {
+    $db_class->prepareAndExecute("ALTER TABLE account_requests ADD COLUMN district_id INT NOT NULL DEFAULT 0 AFTER work");
+} catch (Throwable $e) {
+}
+try {
+    $db_class->prepareAndExecute("ALTER TABLE account_requests ADD COLUMN branch_id INT NOT NULL DEFAULT 0 AFTER district_id");
+} catch (Throwable $e) {
+}
 
 $in = ff_json_input();
 $name = trim((string)($in['name'] ?? ''));
@@ -41,15 +51,29 @@ $pan = strtoupper(trim((string)($in['pan_no'] ?? '')));
 $address = trim((string)($in['address'] ?? ''));
 $pincode = preg_replace('/\D+/', '', (string)($in['pincode'] ?? ''));
 $work = trim((string)($in['work'] ?? ''));
+$districtId = (int)($in['district_id'] ?? 0);
+$branchId = (int)($in['branch_id'] ?? 0);
+
+if ($branchId > 0 && $districtId <= 0) {
+    $bRow = $db_class->fetchOnePrepared("SELECT district_id FROM branch WHERE branch_id = ? LIMIT 1", [$branchId]);
+    if ($bRow) {
+        $districtId = (int)$bRow['district_id'];
+    }
+} elseif ($districtId > 0 && $branchId <= 0) {
+    $bRow = $db_class->fetchOnePrepared("SELECT branch_id FROM branch WHERE district_id = ? AND active_sts = 'Y' ORDER BY branch_id ASC LIMIT 1", [$districtId]);
+    if ($bRow) {
+        $branchId = (int)$bRow['branch_id'];
+    }
+}
 
 if ($name === '' || strlen($mobile) !== 10 || strlen($aadhar) !== 12 || $address === '' || strlen($pincode) !== 6) {
     ff_json_out(['ok' => false, 'error' => 'Please enter Full Name, 10-digit Mobile, 12-digit Aadhaar Number, Address, and 6-digit PIN Code.'], 422);
 }
 
 $db_class->prepareAndExecute(
-    "INSERT INTO account_requests (name, mobileno, whatsapp_no, email_id, aadhar_no, pan_no, address, pincode, work, status)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')",
-    [$name, $mobile, $whatsapp !== '' ? $whatsapp : $mobile, $email, $aadhar, $pan, $address, $pincode, $work]
+    "INSERT INTO account_requests (name, mobileno, whatsapp_no, email_id, aadhar_no, pan_no, address, pincode, work, district_id, branch_id, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')",
+    [$name, $mobile, $whatsapp !== '' ? $whatsapp : $mobile, $email, $aadhar, $pan, $address, $pincode, $work, $districtId, $branchId]
 );
 
 $reqId = (int)$db_class->getPdo()->lastInsertId();
