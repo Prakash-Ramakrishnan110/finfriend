@@ -7,16 +7,17 @@ if (!in_array($requestType, $allowedTypes, true)) {
     $requestType = 'Requested';
 }
 
+[$lrScopeSql, $lrScopeParams] = ff_branch_scope_clause('lr.branch_id', $isSuperAdmin, $admin_district_branch_ids);
 $requests = $db_class->fetchAllPrepared(
     "SELECT lr.loan_request_id, lr.loan_id, lr.requested_date, lr.requested_time, lr.requested_by, lr.request_status, lr.reason,
             c.customer_id, c.name AS customer_name, c.mobileno, l.amount
      FROM loan_request lr
      LEFT JOIN customer c ON c.customer_id = lr.customer_id
      LEFT JOIN loan l ON l.loan_id = lr.loan_id
-     WHERE " . ($isSuperAdmin ? "1=1" : "lr.branch_id = ?") . " AND lr.request_status = ? AND lr.deleted_at IS NULL
+     WHERE {$lrScopeSql} AND lr.request_status = ? AND lr.deleted_at IS NULL
      ORDER BY lr.loan_request_id DESC
      LIMIT 100",
-    $isSuperAdmin ? [$requestType] : [$admin_branch_id, $requestType]
+    array_merge($lrScopeParams, [$requestType])
 );
 ?>
 <!doctype html>

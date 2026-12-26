@@ -21,9 +21,9 @@ try {
     if ($req === null) {
         throw new RuntimeException('Loan request not found.');
     }
-    if (!$isSuperAdmin && (int)$req['branch_id'] !== $admin_branch_id) {
+    if (!ff_can_access_branch($db_class, $utype, (int)$uid, $admin_district_id, $isSuperAdmin, (int)$req['branch_id'])) {
         $db_class->rollBack();
-        ff_deny_access($db_class, $utype, $uid, 'Loan request belongs to another branch.', 'loan_request', (int)$req['loan_request_id']);
+        ff_deny_access($db_class, $utype, $uid, 'Loan request belongs to another district.', 'loan_request', (int)$req['loan_request_id']);
     }
 
     $lid = $req['loan_id'];

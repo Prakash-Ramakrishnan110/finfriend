@@ -7,16 +7,17 @@ if (!in_array($requestType, $allowedTypes, true)) {
     $requestType = 'Requested';
 }
 
+[$frScopeSql, $frScopeParams] = ff_branch_scope_clause('ls.branch_id', $isSuperAdmin, $admin_district_branch_ids);
 $fines = $db_class->fetchAllPrepared(
     "SELECT ls.loan_schedule_id, ls.loan_due_date, ls.loan_due_amount, ls.fine_request_date, ls.fine_request_amount,
             ls.fine_approved_amount, ls.fine_request_status, c.name AS customer_name, c.mobileno, a.name AS agent_name
      FROM loan_schedule ls
      LEFT JOIN customer c ON c.customer_id = ls.customer_id
      LEFT JOIN agent a ON a.agent_id = ls.fine__request_by_id AND ls.fine_request_by = 'agent'
-     WHERE ls.branch_id = ? AND ls.fine_request_status = ?
+     WHERE {$frScopeSql} AND ls.fine_request_status = ?
      ORDER BY ls.loan_schedule_id DESC
      LIMIT 100",
-    [$admin_branch_id, $requestType]
+    array_merge($frScopeParams, [$requestType])
 );
 ?>
 <!doctype html>

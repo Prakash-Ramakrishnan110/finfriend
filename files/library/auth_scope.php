@@ -25,10 +25,61 @@ function ff_require_super_admin(bool $isSuperAdmin, DatabaseClass $db, string $a
 function ff_partner_branch_ids(DatabaseClass $db, int $partnerId): array
 {
     $rows = $db->fetchAllPrepared(
-        "SELECT branch_id FROM branch WHERE created_by = 'partner' AND created_by_id = ?",
-        [$partnerId]
+        "SELECT branch_id FROM branch WHERE partner_id = ? OR (created_by = 'partner' AND created_by_id = ?)",
+        [$partnerId, $partnerId]
     );
     return array_map(static fn(array $r): int => (int)$r['branch_id'], $rows);
+}
+
+function ff_district_branch_ids(DatabaseClass $db, int $districtId): array
+{
+    if ($districtId <= 0) {
+        return [];
+    }
+    $rows = $db->fetchAllPrepared(
+        "SELECT branch_id FROM branch WHERE district_id = ?",
+        [$districtId]
+    );
+    return array_map(static fn(array $r): int => (int)$r['branch_id'], $rows);
+}
+
+function ff_branch_scope_clause(string $column, bool $isSuperAdmin, array $allowedBranchIds): array
+{
+    if ($isSuperAdmin) {
+        return ['1=1', []];
+    }
+    $ids = array_values(array_filter(array_map('intval', $allowedBranchIds), static fn(int $id): bool => $id > 0));
+    if (count($ids) === 0) {
+        return ['1=0', []];
+    }
+    $ph = implode(',', array_fill(0, count($ids), '?'));
+    return ["{$column} IN ({$ph})", $ids];
+}
+
+function ff_can_access_branch(
+    DatabaseClass $db,
+    string $actorType,
+    int $actorId,
+    int $actorDistrictId,
+    bool $isSuperAdmin,
+    int $branchId
+): bool {
+    if ($branchId <= 0) {
+        return $isSuperAdmin;
+    }
+    if ($actorType === 'admin') {
+        if ($isSuperAdmin) {
+            return true;
+        }
+        if ($actorDistrictId > 0) {
+            return in_array($branchId, ff_district_branch_ids($db, $actorDistrictId), true);
+        }
+        return $branchId === (int)($_SESSION['admin_branch_id'] ?? 0);
+    }
+    if ($actorType === 'partner') {
+        return in_array($branchId, ff_partner_branch_ids($db, $actorId), true);
+    }
+    return false;
 }
 
 function ff_can_access_customer(
@@ -37,20 +88,25 @@ function ff_can_access_customer(
     int $actorId,
     int $actorBranchId,
     bool $isSuperAdmin,
-    array $customer
+    array $customer,
+    int $actorDistrictId = 0
 ): bool {
+    $custBranchId = (int)($customer['branch_id'] ?? 0);
     if ($actorType === 'admin') {
         if ($isSuperAdmin) {
             return true;
         }
-        return (int)($customer['branch_id'] ?? 0) === $actorBranchId;
+        $did = $actorDistrictId > 0 ? $actorDistrictId : (int)($_SESSION['admin_district_id'] ?? 0);
+        if ($did > 0) {
+            return in_array($custBranchId, ff_district_branch_ids($db, $did), true);
+        }
+        return $custBranchId === $actorBranchId;
     }
     if ($actorType === 'agent') {
         return (int)($customer['agent_id'] ?? 0) === $actorId;
     }
     if ($actorType === 'partner') {
-        $branchIds = ff_partner_branch_ids($db, $actorId);
-        return in_array((int)($customer['branch_id'] ?? 0), $branchIds, true);
+        return in_array($custBranchId, ff_partner_branch_ids($db, $actorId), true);
     }
     return false;
 }

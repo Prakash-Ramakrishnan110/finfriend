@@ -50,9 +50,12 @@ function ff_get_menu_items(string $role): array
             ['group' => 'Team & Capital'],
             ['label' => 'Funds & Deposits', 'href' => 'deposit.php',                           'icon' => 'funds',     'match' => ['deposit.php', 'add-deposit.php']],
             ['label' => 'Agents',           'href' => 'agent.php',                             'icon' => 'users',     'match' => ['agent.php', 'add-agent.php']],
+            ['label' => 'Districts',        'href' => 'districts.php',                         'icon' => 'branch',    'match' => ['districts.php']],
+            ['label' => 'Branches',         'href' => 'branch.php',                            'icon' => 'branch',    'match' => ['branch.php']],
             ['label' => 'Partners',         'href' => 'partner.php',                           'icon' => 'funds',     'match' => ['partner.php', 'add-partner.php']],
             ['label' => 'Admins',           'href' => 'admin.php',                             'icon' => 'branch',    'match' => ['admin.php', 'add-admin.php']],
             ['group' => 'Operations & System'],
+            ['label' => 'Master Reports',   'href' => 'reports.php',                           'icon' => 'report',    'match' => ['reports.php']],
             ['label' => 'Reports',          'href' => 'cash-in-out.php',                       'icon' => 'report',    'match' => ['cash-in-out.php', 'interest-report.php', 'outstanding-amount.php', 'outstanding-amount0.php']],
             ['label' => 'Messages',         'href' => 'messages.php',                          'icon' => 'msg',       'match' => ['messages.php']],
             ['label' => 'Support',          'href' => 'support.php',                           'icon' => 'support',   'match' => ['support.php']],
@@ -62,8 +65,7 @@ function ff_get_menu_items(string $role): array
         'partner' => [
             ['label' => 'Dashboard',     'href' => 'userwelcome.php',  'icon' => 'dashboard', 'match' => ['userwelcome.php']],
             ['label' => 'Deposits',      'href' => 'deposit.php',      'icon' => 'funds',     'match' => ['deposit.php', 'add-deposit.php']],
-            ['label' => 'Branches',      'href' => 'branch.php',       'icon' => 'branch',    'match' => ['branch.php', 'add-branch.php', 'edit-branch.php']],
-            ['label' => 'Branch Admins', 'href' => 'admin.php',        'icon' => 'users',     'match' => ['admin.php', 'add-admin.php']],
+            ['label' => 'Branches',      'href' => 'branch.php',       'icon' => 'branch',    'match' => ['branch.php']],
             ['label' => 'Loans',         'href' => 'loan-request.php', 'icon' => 'loan',      'match' => ['loan-request.php', 'loan-details.php', 'outstanding-amount.php']],
             ['label' => 'Reports',       'href' => 'daily-report.php', 'icon' => 'report',    'match' => ['daily-report.php', 'daily-report2.php', 'agent-report.php', 'client-report.php']],
             ['label' => 'Support',       'href' => 'support.php',      'icon' => 'support',   'match' => ['support.php']],
@@ -117,7 +119,7 @@ function ff_render_sidebar(string $role): void
             if (isset($item['group'])): ?>
                 <div class="ff-nav-group"><?= htmlspecialchars($item['group']) ?></div>
             <?php continue; endif;
-            if ($role === 'admin' && empty($GLOBALS['isSuperAdmin']) && in_array($item['href'], ['partner.php', 'admin.php', 'audit-log.php'], true)) {
+            if ($role === 'admin' && empty($GLOBALS['isSuperAdmin']) && in_array($item['href'], ['districts.php', 'branch.php', 'partner.php', 'admin.php', 'reports.php', 'audit-log.php'], true)) {
                 continue;
             }
             $active = in_array($current, $item['match'], true) ? ' active' : '';

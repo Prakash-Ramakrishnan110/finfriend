@@ -17,6 +17,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             if ($isSuperAdmin) {
                 $allowed = $db_class->fetchOnePrepared("SELECT ticket_id FROM support_tickets WHERE ticket_id = ?", [$tid]);
             } else {
+                [$stB1, $stP1] = ff_branch_scope_clause('st.branch_id', false, $admin_district_branch_ids);
+                [$cB1, $cP1] = ff_branch_scope_clause('c.branch_id', false, $admin_district_branch_ids);
+                [$agB1, $agP1] = ff_branch_scope_clause('ag.branch_id', false, $admin_district_branch_ids);
+                [$ptB1, $ptP1] = ff_branch_scope_clause('b.branch_id', false, $admin_district_branch_ids);
                 $allowed = $db_class->fetchOnePrepared(
                     "SELECT st.ticket_id
                      FROM support_tickets st
@@ -24,12 +28,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                      LEFT JOIN agent ag ON st.sender_type = 'agent' AND ag.agent_id = st.sender_id
                      WHERE st.ticket_id = ?
                        AND (
-                         st.branch_id = ?
-                         OR c.branch_id = ?
-                         OR ag.branch_id = ?
-                         OR (st.sender_type = 'partner' AND EXISTS (SELECT 1 FROM branch b WHERE b.created_by = 'partner' AND b.created_by_id = st.sender_id AND b.branch_id = ?))
+                         {$stB1}
+                         OR {$cB1}
+                         OR {$agB1}
+                         OR (st.sender_type = 'partner' AND EXISTS (SELECT 1 FROM branch b WHERE (b.partner_id = st.sender_id OR (b.created_by = 'partner' AND b.created_by_id = st.sender_id)) AND {$ptB1}))
                        )",
-                    [$tid, $admin_branch_id, $admin_branch_id, $admin_branch_id, $admin_branch_id]
+                    array_merge([$tid], $stP1, $cP1, $agP1, $ptP1)
                 );
             }
             if ($allowed) {
@@ -56,13 +60,17 @@ $ticketSql = "SELECT st.*,
               LEFT JOIN partner pt ON st.sender_type = 'partner' AND pt.partner_id = st.sender_id";
 $ticketParams = [];
 if (!$isSuperAdmin) {
+    [$stB2, $stP2] = ff_branch_scope_clause('st.branch_id', false, $admin_district_branch_ids);
+    [$cB2, $cP2] = ff_branch_scope_clause('c.branch_id', false, $admin_district_branch_ids);
+    [$agB2, $agP2] = ff_branch_scope_clause('ag.branch_id', false, $admin_district_branch_ids);
+    [$ptB2, $ptP2] = ff_branch_scope_clause('b.branch_id', false, $admin_district_branch_ids);
     $ticketSql .= " WHERE (
-        st.branch_id = ?
-        OR c.branch_id = ?
-        OR ag.branch_id = ?
-        OR (st.sender_type = 'partner' AND EXISTS (SELECT 1 FROM branch b WHERE b.created_by = 'partner' AND b.created_by_id = st.sender_id AND b.branch_id = ?))
+        {$stB2}
+        OR {$cB2}
+        OR {$agB2}
+        OR (st.sender_type = 'partner' AND EXISTS (SELECT 1 FROM branch b WHERE (b.partner_id = st.sender_id OR (b.created_by = 'partner' AND b.created_by_id = st.sender_id)) AND {$ptB2}))
     )";
-    $ticketParams = [$admin_branch_id, $admin_branch_id, $admin_branch_id, $admin_branch_id];
+    $ticketParams = array_merge($stP2, $cP2, $agP2, $ptP2);
 }
 $ticketSql .= " ORDER BY st.ticket_id DESC LIMIT 100";
 $tickets = $db_class->fetchAllPrepared($ticketSql, $ticketParams);

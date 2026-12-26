@@ -20,32 +20,35 @@ $out = fopen('php://output', 'w');
 
 if ($type === 'outstanding') {
     fputcsv($out, ['Schedule ID', 'Customer', 'Mobile', 'Due Date', 'Due Amount', 'Status']);
+    [$scSql, $scParams] = ff_branch_scope_clause('ls.branch_id', $isSuperAdmin, $admin_district_branch_ids);
     $rows = $db_class->fetchAllPrepared(
         "SELECT ls.loan_schedule_id, c.name, c.mobileno, ls.loan_due_date, ls.loan_due_amount, ls.loan_payment_status
          FROM loan_schedule ls LEFT JOIN customer c ON c.customer_id = ls.customer_id
-         WHERE " . ($isSuperAdmin ? "1=1" : "ls.branch_id = ?") . " AND ls.loan_payment_status = 'pending' ORDER BY ls.loan_due_date ASC",
-        $isSuperAdmin ? [] : [$admin_branch_id]
+         WHERE {$scSql} AND ls.loan_payment_status = 'pending' ORDER BY ls.loan_due_date ASC",
+        $scParams
     );
     foreach ($rows as $r) {
         fputcsv($out, array_map('ff_csv_safe', $r));
     }
 } elseif ($type === 'collections') {
     fputcsv($out, ['Collection ID', 'Customer', 'Mobile', 'Paid Date', 'Mode', 'Total Amount', 'Status']);
+    [$scSql, $scParams] = ff_branch_scope_clause('lc.branch_id', $isSuperAdmin, $admin_district_branch_ids);
     $rows = $db_class->fetchAllPrepared(
         "SELECT lc.loan_collection_id, c.name, c.mobileno, lc.loan_paid_date, lc.loan_payment_type, lc.total_amount, lc.collection_status
          FROM loan_collection lc LEFT JOIN customer c ON c.customer_id = lc.customer_id
-         WHERE " . ($isSuperAdmin ? "1=1" : "lc.branch_id = ?") . " ORDER BY lc.loan_collection_id DESC LIMIT 1000",
-        $isSuperAdmin ? [] : [$admin_branch_id]
+         WHERE {$scSql} ORDER BY lc.loan_collection_id DESC LIMIT 1000",
+        $scParams
     );
     foreach ($rows as $r) {
         fputcsv($out, array_map('ff_csv_safe', $r));
     }
 } else {
     fputcsv($out, ['Customer ID', 'Name', 'Mobile', 'Email', 'Aadhaar (Masked)', 'PAN']);
+    [$scSql, $scParams] = ff_branch_scope_clause('branch_id', $isSuperAdmin, $admin_district_branch_ids);
     $rows = $db_class->fetchAllPrepared(
         "SELECT customer_id, name, mobileno, email_id, aadhar_card_no, pan_card_no
-         FROM customer WHERE " . ($isSuperAdmin ? "1=1" : "branch_id = ?") . " AND deleted_at IS NULL ORDER BY customer_id DESC",
-        $isSuperAdmin ? [] : [$admin_branch_id]
+         FROM customer WHERE {$scSql} AND deleted_at IS NULL ORDER BY customer_id DESC",
+        $scParams
     );
     foreach ($rows as $r) {
         $d = preg_replace('/\D+/', '', (string)$r['aadhar_card_no']);

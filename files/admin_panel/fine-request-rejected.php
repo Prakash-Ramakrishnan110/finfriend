@@ -3,8 +3,8 @@ include("admin-session-header.php");
 
 $lsid = (int)($_REQUEST["lsid"] ?? 0);
 $ls = $db_class->fetchOnePrepared("SELECT loan_schedule_id, branch_id FROM loan_schedule WHERE loan_schedule_id = ? LIMIT 1", [$lsid]);
-if ($ls === null || (!$isSuperAdmin && (int)$ls['branch_id'] !== $admin_branch_id)) {
-    ff_deny_access($db_class, $utype, $uid, 'Fine request belongs to another branch.', 'loan_schedule', $lsid);
+if ($ls === null || !ff_can_access_branch($db_class, $utype, (int)$uid, $admin_district_id, $isSuperAdmin, (int)$ls['branch_id'])) {
+    ff_deny_access($db_class, $utype, $uid, 'Fine request belongs to another district.', 'loan_schedule', $lsid);
 }
 
 $timezone = new DateTimeZone("Asia/Kolkata");
