@@ -34,9 +34,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
     if ($username === '') {
         $usernameErr = "Enter login username";
-    } else {
-        $dup = $db_class->fetchOnePrepared("SELECT partner_id FROM partner WHERE login_username = ? LIMIT 1", [$username]);
-        if ($dup) $usernameErr = "Username already exists";
+    } elseif (ff_is_staff_username_taken($db_class, $username)) {
+        $usernameErr = "Username is already used by another staff account (Admin, Partner, or Agent)";
     }
     if (strlen($pwd) < 6) {
         $pwdErr = "Password must be at least 6 characters";

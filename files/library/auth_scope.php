@@ -232,3 +232,21 @@ function ff_ensure_must_change_password_columns(DatabaseClass $db): void
         }
     }
 }
+
+function ff_is_staff_username_taken(DatabaseClass $db, string $username): bool
+{
+    $u = trim($username);
+    if ($u === '') {
+        return false;
+    }
+    if ($db->fetchOnePrepared("SELECT admin_id FROM admin WHERE users_login_username = ? LIMIT 1", [$u]) !== null) {
+        return true;
+    }
+    if ($db->fetchOnePrepared("SELECT partner_id FROM partner WHERE login_username = ? OR contact_mobileno = ? LIMIT 1", [$u, $u]) !== null) {
+        return true;
+    }
+    if ($db->fetchOnePrepared("SELECT agent_id FROM agent WHERE username = ? OR mobileno = ? LIMIT 1", [$u, $u]) !== null) {
+        return true;
+    }
+    return false;
+}

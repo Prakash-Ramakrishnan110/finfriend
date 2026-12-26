@@ -46,8 +46,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             "SELECT agent_id FROM agent WHERE username = ? OR mobileno = ? LIMIT 1",
             [$un, $mn]
         );
-        if ($existing !== null) {
-            $err = "An agent with this Username or Mobile Number already exists.";
+        if ($existing !== null || ff_is_staff_username_taken($db_class, $un)) {
+            $err = "Username or Mobile Number is already used by another staff account (Admin, Partner, or Agent).";
         } else {
             $timezone = new DateTimeZone("Asia/Kolkata");
             $now = new DateTime('now', $timezone);

@@ -68,12 +68,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $unErr = "Enter username";
     } else {
         $un = $validation_class->test_input(trim($_POST["un"]));
-        $dupUser = $db_class->fetchOnePrepared(
-            "SELECT admin_id FROM admin WHERE users_login_username = ? LIMIT 1",
-            [$un]
-        );
-        if ($dupUser) {
-            $unErr = "Username already exists";
+        if (ff_is_staff_username_taken($db_class, $un)) {
+            $unErr = "Username is already used by another staff account (Admin, Partner, or Agent)";
         }
     }
 
