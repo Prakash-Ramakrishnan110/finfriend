@@ -1,4 +1,5 @@
-<?php include("admin-session-header.php");  
+<?php include("admin-session-header.php");
+ff_deny_access($db_class, $utype, (int)$uid, 'This page is not available for Partner accounts.');  
 
 //Variable Declare:
 $clientname=''; $mobileno=''; $emailid=''; $address=''; $dob=''; 

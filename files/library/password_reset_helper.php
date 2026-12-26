@@ -80,14 +80,14 @@ function ff_consume_password_reset(
         $uRow = $db->fetchOnePrepared("SELECT username FROM agent WHERE agent_id = ? LIMIT 1", [$userId]);
         $username = (string)($uRow['username'] ?? '');
         $db->prepareAndExecute(
-            "UPDATE agent SET password = ?, original_password = '' WHERE agent_id = ?",
+            "UPDATE agent SET password = ?, original_password = '', must_change_password = 0, session_version = session_version + 1 WHERE agent_id = ?",
             [$hash, $userId]
         );
     } elseif ($targetType === 'partner') {
         $uRow = $db->fetchOnePrepared("SELECT login_username FROM partner WHERE partner_id = ? LIMIT 1", [$userId]);
         $username = (string)($uRow['login_username'] ?? '');
         $db->prepareAndExecute(
-            "UPDATE partner SET login_password = ?, original_password = '' WHERE partner_id = ?",
+            "UPDATE partner SET login_password = ?, original_password = '', must_change_password = 0, session_version = session_version + 1 WHERE partner_id = ?",
             [$hash, $userId]
         );
     } else {

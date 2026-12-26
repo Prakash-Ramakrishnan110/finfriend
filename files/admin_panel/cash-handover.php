@@ -9,8 +9,8 @@ $now = (new DateTime('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d H:
 if (isset($_GET['approve']) && (int)$_GET['approve'] > 0) {
     $hid = (int)$_GET['approve'];
     $hRow = $db_class->fetchOnePrepared("SELECT handover_id, branch_id FROM cash_handovers WHERE handover_id = ? LIMIT 1", [$hid]);
-    if ($hRow === null || (!$isSuperAdmin && (int)$hRow['branch_id'] !== $admin_branch_id)) {
-        ff_deny_access($db_class, $utype, $uid, 'Cash handover belongs to another branch.', 'cash_handovers', $hid);
+    if ($hRow === null || !ff_can_access_branch($db_class, $utype, (int)$uid, $admin_district_id, $isSuperAdmin, (int)$hRow['branch_id'])) {
+        ff_deny_access($db_class, $utype, $uid, 'Cash handover belongs to another district.', 'cash_handovers', $hid);
     }
     $db_class->prepareAndExecute(
         "UPDATE cash_handovers SET status = 'Approved', approved_by_id = ?, approved_at = ? WHERE handover_id = ? AND status = 'Pending'",
@@ -21,8 +21,8 @@ if (isset($_GET['approve']) && (int)$_GET['approve'] > 0) {
 } elseif (isset($_GET['reject']) && (int)$_GET['reject'] > 0) {
     $hid = (int)$_GET['reject'];
     $hRow = $db_class->fetchOnePrepared("SELECT handover_id, branch_id FROM cash_handovers WHERE handover_id = ? LIMIT 1", [$hid]);
-    if ($hRow === null || (!$isSuperAdmin && (int)$hRow['branch_id'] !== $admin_branch_id)) {
-        ff_deny_access($db_class, $utype, $uid, 'Cash handover belongs to another branch.', 'cash_handovers', $hid);
+    if ($hRow === null || !ff_can_access_branch($db_class, $utype, (int)$uid, $admin_district_id, $isSuperAdmin, (int)$hRow['branch_id'])) {
+        ff_deny_access($db_class, $utype, $uid, 'Cash handover belongs to another district.', 'cash_handovers', $hid);
     }
     $db_class->prepareAndExecute(
         "UPDATE cash_handovers SET status = 'Rejected', approved_by_id = ?, approved_at = ? WHERE handover_id = ? AND status = 'Pending'",
@@ -34,8 +34,7 @@ if (isset($_GET['approve']) && (int)$_GET['approve'] > 0) {
 }
 
 $filter = trim((string)($_GET['status_filter'] ?? 'All'));
-$where = $isSuperAdmin ? "1=1" : "ch.branch_id = ?";
-$params = $isSuperAdmin ? [] : [$admin_branch_id];
+[$where, $params] = ff_branch_scope_clause('ch.branch_id', $isSuperAdmin, $admin_district_branch_ids);
 if (in_array($filter, ['Pending', 'Approved', 'Rejected'], true)) {
     $where .= " AND ch.status = ?";
     $params[] = $filter;
@@ -51,12 +50,13 @@ $rows = $db_class->fetchAllPrepared(
     $params
 );
 
+[$statsWhere, $statsParams] = ff_branch_scope_clause('branch_id', $isSuperAdmin, $admin_district_branch_ids);
 $statsSql = "SELECT
         COALESCE(SUM(CASE WHEN status = 'Pending' THEN amount ELSE 0 END), 0) AS pending_amt,
         COALESCE(SUM(CASE WHEN status = 'Approved' THEN amount ELSE 0 END), 0) AS approved_amt,
         SUM(CASE WHEN status = 'Pending' THEN 1 ELSE 0 END) AS pending_cnt
-     FROM cash_handovers" . ($isSuperAdmin ? "" : " WHERE branch_id = ?");
-$stats = $db_class->fetchOnePrepared($statsSql, $isSuperAdmin ? [] : [$admin_branch_id]);
+     FROM cash_handovers WHERE {$statsWhere}";
+$stats = $db_class->fetchOnePrepared($statsSql, $statsParams);
 ?>
 <!doctype html>
 <html lang="en" dir="ltr">

@@ -2,6 +2,13 @@
 include("admin-session-header.php");
 ff_require_super_admin($isSuperAdmin, $db_class, $utype, $uid);
 
+[$bScopeSql, $bScopeParams] = ff_branch_scope_clause('branch_id', $isSuperAdmin, $admin_district_branch_ids);
+$allowedBranches = $db_class->fetchAllPrepared(
+    "SELECT branch_id, name FROM branch WHERE active_sts = 'Y' AND {$bScopeSql} ORDER BY name ASC",
+    $bScopeParams
+);
+$assignBranchId = (int)($_POST['branch_id'] ?? 0);
+
 $company_name = 'Devasena';
 $contact_name = '';
 $mobileno = '';
@@ -36,6 +43,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 
     if ($companyErr === '' && $nameErr === '' && $mobileErr === '' && $usernameErr === '' && $pwdErr === '') {
+        if ($assignBranchId > 0 && !ff_can_access_branch($db_class, $utype, (int)$uid, $admin_district_id, $isSuperAdmin, $assignBranchId)) {
+            ff_deny_access($db_class, $utype, (int)$uid, 'Cannot assign Partner to a branch outside your access.', 'branch', $assignBranchId);
+        }
         $timezone = new DateTimeZone("Asia/Kolkata");
         $now = new DateTime("now", $timezone);
         $d = $now->format("Y-m-d");
@@ -47,6 +57,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
              VALUES (1, ?, ?, ?, ?, ?, '', 'Y', ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?)",
             [$company_name, $contact_name, $mobileno, $username, $pwdHash, $d, $t, $utype, $uid, $d, $t, $utype, $uid, $d, $t]
         );
+        $newPartnerId = (int)$db_class->lastInsertId();
+        if ($assignBranchId > 0) {
+            $db_class->prepareAndExecute("UPDATE branch SET partner_id = ? WHERE branch_id = ?", [$newPartnerId, $assignBranchId]);
+        }
+        ff_audit_log($db_class, $utype, (int)$uid, 'partner_created', 'partner', $newPartnerId, ['branch_id' => $assignBranchId]);
 
         header("Location: partner.php?status=" . urlencode("Partner Created - " . $contact_name));
         exit();
@@ -118,6 +133,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                                             <input type="password" class="form-control" name="pwd" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly');" minlength="6" placeholder="At least 6 characters" required>
                                             <?php if ($pwdErr !== ''): ?><span class="text-danger small"><?php echo htmlspecialchars($pwdErr); ?></span><?php endif; ?>
                                         </div>
+                                    </div>
+
+                                    <div class="form-group mb-3">
+                                        <label class="form-label fw-semibold">Assign Branch (Optional)</label>
+                                        <select class="form-select" name="branch_id">
+                                            <option value="0">-- Assign Later --</option>
+                                            <?php foreach ($allowedBranches as $ab): ?>
+                                                <option value="<?= (int)$ab['branch_id'] ?>" <?= $assignBranchId === (int)$ab['branch_id'] ? 'selected' : '' ?>><?= htmlspecialchars((string)$ab['name']) ?></option>
+                                            <?php endforeach; ?>
+                                        </select>
                                     </div>
 
                                     <div class="d-flex justify-content-end gap-2 mt-4">

@@ -79,9 +79,15 @@ class _AuthScreenState extends State<AuthScreen> {
       if (res['ok'] == true && res['token'] != null) {
         ApiClient.token = res['token'].toString();
         if (!mounted) return;
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const PassbookShell()),
-        );
+        if (res['must_change_password'] == true) {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => const ForceChangePasswordScreen()),
+          );
+        } else {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => const PassbookShell()),
+          );
+        }
       } else {
         setState(() => _error = (res['error'] ?? 'Login failed').toString());
       }
@@ -364,7 +370,11 @@ class _PassbookShellState extends State<PassbookShell> {
   }
 
   Future<void> _openUpiApp(double amt) async {
-    final upiId = (_cfg['upi_id'] ?? 'devasena@upi').toString();
+    final upiId = (_cfg['upi_id'] ?? '').toString().trim();
+    if (upiId.isEmpty) {
+      _toast('UPI payment is not enabled yet. Please contact your branch or agent.');
+      return;
+    }
     final url = 'upi://pay?pa=${Uri.encodeComponent(upiId)}&pn=Devasena&am=${amt.toStringAsFixed(2)}&cu=INR&tn=${Uri.encodeComponent('Devasena Payment')}';
     final ok = await NativeLauncher.openUrl(url);
     if (!ok) {
@@ -884,12 +894,35 @@ class _PassbookShellState extends State<PassbookShell> {
 
   Widget _buildPayTab() {
     final amt = _nextDueAmount() > 0 ? _nextDueAmount() : 1000.0;
-    final upiId = (_cfg['upi_id'] ?? 'devasena@upi').toString();
+    final upiId = (_cfg['upi_id'] ?? '').toString().trim();
+    final upiEnabled = upiId.isNotEmpty;
+    final rzpEnabled = _cfg['razorpay_enabled'] == true;
     final rzpMode = (_cfg['razorpay_mode'] ?? 'test').toString();
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        if (!rzpEnabled && !upiEnabled)
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: DevasenaColors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: DevasenaColors.border),
+            ),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Online Payment Unavailable', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                SizedBox(height: 6),
+                Text(
+                  'Online UPI and card payments are not enabled yet. Please pay via cash at your branch or to your assigned agent.',
+                  style: TextStyle(fontSize: 13, color: DevasenaColors.muted, height: 1.4),
+                ),
+              ],
+            ),
+          ),
+        if (rzpEnabled) ...[
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -928,6 +961,8 @@ class _PassbookShellState extends State<PassbookShell> {
           ),
         ),
         const SizedBox(height: 14),
+        ],
+        if (upiEnabled) ...[
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -1033,6 +1068,7 @@ class _PassbookShellState extends State<PassbookShell> {
           ),
         ),
         const SizedBox(height: 12),
+        ],
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -1357,8 +1393,12 @@ class _PassbookShellState extends State<PassbookShell> {
         ),
         const SizedBox(height: 16),
         ElevatedButton.icon(
-          onPressed: () {
+          onPressed: () async {
+            try {
+              await ApiClient.post('logout.php', {});
+            } catch (_) {}
             ApiClient.token = null;
+            if (!mounted) return;
             Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const AuthScreen()));
           },
           icon: const Icon(Icons.logout),
@@ -1579,6 +1619,115 @@ class _AccountRequestScreenState extends State<AccountRequestScreen> {
                         ),
                       ],
                     ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class ForceChangePasswordScreen extends StatefulWidget {
+  const ForceChangePasswordScreen({super.key});
+
+  @override
+  State<ForceChangePasswordScreen> createState() => _ForceChangePasswordScreenState();
+}
+
+class _ForceChangePasswordScreenState extends State<ForceChangePasswordScreen> {
+  final _newCtrl = TextEditingController();
+  final _confirmCtrl = TextEditingController();
+  bool _saving = false;
+  String? _err;
+
+  Future<void> _save() async {
+    final p1 = _newCtrl.text;
+    final p2 = _confirmCtrl.text;
+    if (p1.length < 8) {
+      setState(() => _err = 'Password must be at least 8 characters.');
+      return;
+    }
+    if (p1 != p2) {
+      setState(() => _err = 'Passwords do not match.');
+      return;
+    }
+    setState(() {
+      _err = null;
+      _saving = true;
+    });
+    try {
+      final res = await ApiClient.post('change_password.php', {
+        'new_password': p1,
+        'confirm_password': p2,
+      });
+      if (res['ok'] == true && res['token'] != null) {
+        ApiClient.token = res['token'].toString();
+        if (!mounted) return;
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const PassbookShell()),
+        );
+      } else {
+        setState(() => _err = (res['error'] ?? 'Could not update password.').toString());
+      }
+    } catch (e) {
+      setState(() => _err = 'Network error: $e');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Set New Password')),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Container(
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(
+                color: DevasenaColors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: DevasenaColors.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text('Password Change Required', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 6),
+                  const Text('Please set a new password (minimum 8 characters) to continue.', style: TextStyle(fontSize: 13, color: DevasenaColors.muted)),
+                  const SizedBox(height: 16),
+                  if (_err != null) ...[
+                    Text(_err!, style: const TextStyle(color: DevasenaColors.danger, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 10),
+                  ],
+                  TextField(
+                    controller: _newCtrl,
+                    obscureText: true,
+                    decoration: const InputDecoration(labelText: 'New Password', border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _confirmCtrl,
+                    obscureText: true,
+                    decoration: const InputDecoration(labelText: 'Confirm Password', border: OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    onPressed: _saving ? null : _save,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: DevasenaColors.brandRed,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                    child: _saving
+                        ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        : const Text('Save Password & Continue', style: TextStyle(fontWeight: FontWeight.w700)),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

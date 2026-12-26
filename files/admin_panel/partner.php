@@ -3,6 +3,23 @@ include("admin-session-header.php");
 ff_require_super_admin($isSuperAdmin, $db_class, $utype, $uid);
 require_once("../library/password_reset_helper.php");
 
+function ff_admin_can_manage_partner(DatabaseClass $db, bool $isSuperAdmin, int $adminId, array $allowedBranchIds, int $partnerId): bool
+{
+    if ($isSuperAdmin) {
+        return true;
+    }
+    $p = $db->fetchOnePrepared("SELECT created_by, created_by_id FROM partner WHERE partner_id = ? LIMIT 1", [$partnerId]);
+    if ($p && strcasecmp((string)$p['created_by'], 'admin') === 0 && (int)$p['created_by_id'] === $adminId) {
+        return true;
+    }
+    [$bSql, $bParams] = ff_branch_scope_clause('branch_id', false, $allowedBranchIds);
+    $br = $db->fetchOnePrepared(
+        "SELECT branch_id FROM branch WHERE (partner_id = ? OR (created_by = 'partner' AND created_by_id = ?)) AND {$bSql} LIMIT 1",
+        array_merge([$partnerId, $partnerId], $bParams)
+    );
+    return $br !== null;
+}
+
 $statusMsg = '';
 $alertType = 'success';
 $resetLink = '';
@@ -10,6 +27,9 @@ $resetPartnerName = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reset_partner_id'])) {
     $pid = (int)$_POST['reset_partner_id'];
+    if (!ff_admin_can_manage_partner($db_class, $isSuperAdmin, (int)$uid, $admin_district_branch_ids, $pid)) {
+        ff_deny_access($db_class, $utype, (int)$uid, 'Partner belongs to another branch.', 'partner', $pid);
+    }
     $pRow = $db_class->fetchOnePrepared("SELECT partner_id, contact_name FROM partner WHERE partner_id = ? LIMIT 1", [$pid]);
     if ($pRow !== null) {
         $tok = ff_create_password_reset_token($db_class, 'partner', (int)$pRow['partner_id'], $utype, (int)$uid);
@@ -23,6 +43,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reset_partner_id'])) 
 if (isset($_GET['delete']) && $_GET['delete'] !== '') {
     $pidInt = $db_class->resolveHashedId('partner', 'partner_id', (string)$_GET['delete']);
     if ($pidInt > 0) {
+        if (!ff_admin_can_manage_partner($db_class, $isSuperAdmin, (int)$uid, $admin_district_branch_ids, $pidInt)) {
+            ff_deny_access($db_class, $utype, (int)$uid, 'Partner belongs to another branch.', 'partner', $pidInt);
+        }
         $db_class->prepareAndExecute("UPDATE partner SET active_sts = 'N' WHERE partner_id = ?", [$pidInt]);
         ff_audit_log($db_class, $utype, $uid, 'partner_deactivated', 'partner', $pidInt, []);
     }
@@ -31,6 +54,9 @@ if (isset($_GET['delete']) && $_GET['delete'] !== '') {
 } elseif (isset($_GET['act']) && $_GET['act'] !== '') {
     $pidInt = $db_class->resolveHashedId('partner', 'partner_id', (string)$_GET['act']);
     if ($pidInt > 0) {
+        if (!ff_admin_can_manage_partner($db_class, $isSuperAdmin, (int)$uid, $admin_district_branch_ids, $pidInt)) {
+            ff_deny_access($db_class, $utype, (int)$uid, 'Partner belongs to another branch.', 'partner', $pidInt);
+        }
         $db_class->prepareAndExecute("UPDATE partner SET active_sts = 'Y' WHERE partner_id = ?", [$pidInt]);
         ff_audit_log($db_class, $utype, $uid, 'partner_activated', 'partner', $pidInt, []);
     }
@@ -39,10 +65,22 @@ if (isset($_GET['delete']) && $_GET['delete'] !== '') {
     $statusMsg = (string)$_GET['status'];
 }
 
-$partners = $db_class->fetchAllPrepared(
-    "SELECT partner_id, company_name, contact_name, contact_mobileno, login_username, active_sts, created_date
-     FROM partner ORDER BY partner_id DESC"
-);
+if ($isSuperAdmin) {
+    $partners = $db_class->fetchAllPrepared(
+        "SELECT partner_id, company_name, contact_name, contact_mobileno, login_username, active_sts, created_date
+         FROM partner ORDER BY partner_id DESC"
+    );
+} else {
+    [$bSql, $bParams] = ff_branch_scope_clause('b.branch_id', false, $admin_district_branch_ids);
+    $partners = $db_class->fetchAllPrepared(
+        "SELECT DISTINCT p.partner_id, p.company_name, p.contact_name, p.contact_mobileno, p.login_username, p.active_sts, p.created_date
+         FROM partner p
+         LEFT JOIN branch b ON (b.partner_id = p.partner_id OR (b.created_by = 'partner' AND b.created_by_id = p.partner_id))
+         WHERE (p.created_by = 'admin' AND p.created_by_id = ?) OR ({$bSql})
+         ORDER BY p.partner_id DESC",
+        array_merge([(int)$uid], $bParams)
+    );
+}
 ?>
 <!doctype html>
 <html lang="en" dir="ltr">

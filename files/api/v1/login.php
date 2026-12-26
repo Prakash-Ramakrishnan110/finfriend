@@ -20,10 +20,10 @@ if ($limitErr !== null) {
 }
 
 $cust = $db_class->fetchOnePrepared(
-    "SELECT customer_id, name, mobileno, password, terms_accepted_at FROM customer WHERE mobileno = ? AND deleted_at IS NULL LIMIT 1",
+    "SELECT customer_id, name, mobileno, password, active_sts, must_change_password, terms_accepted_at FROM customer WHERE mobileno = ? AND deleted_at IS NULL LIMIT 1",
     [$mobile]
 );
-if ($cust === null || !DatabaseClass::verifyPassword($password, (string)$cust['password'])) {
+if ($cust === null || ($cust['active_sts'] ?? '') !== 'Y' || !DatabaseClass::verifyPassword($password, (string)$cust['password'])) {
     ff_record_login_failure('customer_api', $mobile);
     ff_json_out(['ok' => false, 'error' => 'Invalid mobile number or password'], 401);
 }
@@ -45,6 +45,7 @@ $db_class->prepareAndExecute(
 ff_json_out([
     'ok' => true,
     'token' => $plainToken,
+    'must_change_password' => (int)($cust['must_change_password'] ?? 0) === 1,
     'terms_accepted' => !empty($cust['terms_accepted_at']),
     'customer' => [
         'customer_id' => (int)$cust['customer_id'],

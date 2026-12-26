@@ -2,6 +2,18 @@
 include("admin-session-header.php");
 ff_require_super_admin($isSuperAdmin, $db_class, $utype, $uid);
 
+$districts = $db_class->fetchAllPrepared("SELECT district_id, name FROM districts WHERE active_sts = 'Y' ORDER BY name ASC");
+$allBranches = $db_class->fetchAllPrepared(
+    "SELECT b.branch_id, b.name, d.name AS district_name
+     FROM branch b
+     LEFT JOIN districts d ON d.district_id = b.district_id
+     WHERE b.active_sts = 'Y'
+     ORDER BY d.name ASC, b.name ASC"
+);
+$districtId = (int)($_POST['district_id'] ?? 0);
+$selectedBranchIds = array_values(array_unique(array_filter(array_map('intval', (array)($_POST['branch_ids'] ?? [])), static fn(int $id): bool => $id > 0)));
+$districtErr = '';
+
 $clientname = '';
 $mobileno = '';
 $emailid = '';
@@ -78,28 +90,46 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $ut = $validation_class->test_input(trim($_POST["ut"]));
     }
 
-    if ($clientnameErr === '' && $mobilenoErr === '' && $emailidErr === '' && $addressErr === '' && $unErr === '' && $pwdErr === '' && $utErr === '') {
+    if (strcasecmp($ut, 'Super Admin') !== 0 && count($selectedBranchIds) === 0 && $districtId <= 0) {
+        $districtErr = "Select at least one Branch (or a District)";
+    }
+
+    if ($clientnameErr === '' && $mobilenoErr === '' && $emailidErr === '' && $addressErr === '' && $unErr === '' && $pwdErr === '' && $utErr === '' && $districtErr === '') {
         $timezone = new DateTimeZone("Asia/Kolkata");
         $date = new DateTime("now", $timezone);
         $t = $date->format('H:i:s');
         $d = $date->format("Y-m-d");
         $pwdHash = DatabaseClass::hashPassword($pwd);
+        $firstBranch = 0;
+        if (strcasecmp($ut, 'Super Admin') !== 0) {
+            if (count($selectedBranchIds) === 0 && $districtId > 0) {
+                $selectedBranchIds = ff_district_branch_ids($db_class, $districtId);
+            }
+            $firstBranch = $selectedBranchIds[0] ?? 0;
+            if ($districtId <= 0 && $firstBranch > 0) {
+                $bRow = $db_class->fetchOnePrepared("SELECT district_id FROM branch WHERE branch_id = ? LIMIT 1", [$firstBranch]);
+                $districtId = $bRow ? (int)$bRow['district_id'] : 0;
+            }
+        } else {
+            $districtId = 0;
+            $selectedBranchIds = [];
+        }
 
         $db_class->prepareAndExecute(
             "INSERT INTO admin (
                 users_company_id, users_company_name, users_contact_name, users_contact_mobileno,
-                users_login_username, users_login_password, users_profile_photo, users_active_sts,
+                users_login_username, users_login_password, must_change_password, users_profile_photo, users_active_sts,
                 users_created_date, users_created_time, users_created_by, users_created_by_id,
                 users_edited_date, users_edited_time, users_edited_by, users_edited_by_id,
                 users_original_password, users_last_login_date, users_last_login_time,
-                users_email_id, users_address, users_type, branch_id
+                users_email_id, users_address, users_type, branch_id, district_id
              ) VALUES (
                 1, 'Devasena', ?, ?,
-                ?, ?, '', 'Y',
+                ?, ?, 1, '', 'Y',
                 ?, ?, ?, ?,
                 ?, ?, ?, ?,
                 '', ?, ?,
-                ?, ?, ?, ?
+                ?, ?, ?, ?, ?
              )",
             [
                 $clientname, $mobileno,
@@ -107,9 +137,17 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $d, $t, $utype, $uid,
                 $d, $t, $utype, $uid,
                 $d, $t,
-                $emailid, $address, $ut, (int)$admin_branch_id
+                $emailid, $address, $ut, $firstBranch, $districtId
             ]
         );
+        $newAdmId = (int)$db_class->lastInsertId();
+        foreach ($selectedBranchIds as $assignBid) {
+            $db_class->prepareAndExecute(
+                "INSERT IGNORE INTO admin_branches (admin_id, branch_id) VALUES (?, ?)",
+                [$newAdmId, $assignBid]
+            );
+        }
+        ff_audit_log($db_class, $utype, (int)$uid, 'admin_created', 'admin', $newAdmId, ['role' => $ut, 'district_id' => $districtId, 'branch_ids' => $selectedBranchIds]);
 
         header("Location: admin.php?status=" . urlencode("Admin Created - " . $clientname));
         exit();
@@ -180,10 +218,24 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                                         </div>
                                     </div>
 
-                                    <div class="form-group mb-3">
-                                        <label class="form-label fw-semibold">Address <span class="text-danger">*</span></label>
-                                        <input type="text" class="form-control" name="address" value="<?php echo htmlspecialchars($address); ?>" placeholder="Enter address" required>
-                                        <?php if ($addressErr !== ''): ?><span class="text-danger small"><?php echo htmlspecialchars($addressErr); ?></span><?php endif; ?>
+                                    <div class="ff-grid-2">
+                                        <div class="form-group mb-3">
+                                            <label class="form-label fw-semibold">Assign Branches (1, 2, 3+ Branches)</label>
+                                            <div style="max-height:140px; overflow:auto; border:1px solid var(--ff-border); border-radius:8px; padding:8px; background:var(--ff-bg);">
+                                                <?php foreach ($allBranches as $br): ?>
+                                                    <label style="display:flex; align-items:center; gap:8px; margin-bottom:4px; font-size:13px; cursor:pointer;">
+                                                        <input type="checkbox" name="branch_ids[]" value="<?= (int)$br['branch_id'] ?>" <?= in_array((int)$br['branch_id'], $selectedBranchIds, true) ? 'checked' : '' ?>>
+                                                        <span><?= htmlspecialchars((string)$br['name']) ?> <small class="text-muted">(<?= htmlspecialchars((string)($br['district_name'] ?? '-')) ?>)</small></span>
+                                                    </label>
+                                                <?php endforeach; ?>
+                                            </div>
+                                            <?php if ($districtErr !== ''): ?><span class="text-danger small"><?php echo htmlspecialchars($districtErr); ?></span><?php endif; ?>
+                                        </div>
+                                        <div class="form-group mb-3">
+                                            <label class="form-label fw-semibold">Address <span class="text-danger">*</span></label>
+                                            <input type="text" class="form-control" name="address" value="<?php echo htmlspecialchars($address); ?>" placeholder="Enter address" required>
+                                            <?php if ($addressErr !== ''): ?><span class="text-danger small"><?php echo htmlspecialchars($addressErr); ?></span><?php endif; ?>
+                                        </div>
                                     </div>
 
                                     <div class="ff-grid-2">

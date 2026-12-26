@@ -19,9 +19,10 @@ $db_class->prepareAndExecute(
     )"
 );
 
+[$scopeAgentsSql, $scopeAgentsParams] = ff_branch_scope_clause('branch_id', $isSuperAdmin, $admin_district_branch_ids);
 $branchAgents = $db_class->fetchAllPrepared(
-    "SELECT agent_id, name, branch_id FROM agent WHERE active_sts = 'Y'" . ($isSuperAdmin ? "" : " AND branch_id = ?") . " ORDER BY name ASC",
-    $isSuperAdmin ? [] : [$admin_branch_id]
+    "SELECT agent_id, name, branch_id FROM agent WHERE active_sts = 'Y' AND {$scopeAgentsSql} ORDER BY name ASC",
+    $scopeAgentsParams
 );
 
 $reqNotice = '';
@@ -33,15 +34,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reassign_cid'], $_POS
         $rCid = (int)$_POST['reassign_cid'];
         $newAgentId = (int)$_POST['new_agent_id'];
         $custRow = $db_class->fetchOnePrepared("SELECT customer_id, branch_id FROM customer WHERE customer_id = ? AND deleted_at IS NULL LIMIT 1", [$rCid]);
-        if ($custRow === null || (!$isSuperAdmin && (int)$custRow['branch_id'] !== $admin_branch_id)) {
-            ff_deny_access($db_class, $utype, (int)$uid, 'Cannot reassign customer outside your branch.', 'customer', $rCid);
+        if ($custRow === null || !ff_can_access_branch($db_class, $utype, (int)$uid, $admin_district_id, $isSuperAdmin, (int)$custRow['branch_id'])) {
+            ff_deny_access($db_class, $utype, (int)$uid, 'Cannot reassign customer outside your district.', 'customer', $rCid);
         }
         $agRow = $db_class->fetchOnePrepared(
             "SELECT agent_id, name, branch_id FROM agent WHERE agent_id = ? AND active_sts = 'Y' LIMIT 1",
             [$newAgentId]
         );
-        if ($agRow === null || (!$isSuperAdmin && (int)$agRow['branch_id'] !== $admin_branch_id)) {
-            $reqErr = 'Selected agent is invalid or outside your branch.';
+        if ($agRow === null || !ff_can_access_branch($db_class, $utype, (int)$uid, $admin_district_id, $isSuperAdmin, (int)$agRow['branch_id'])) {
+            $reqErr = 'Selected agent is invalid or outside your district.';
         } else {
             $db_class->prepareAndExecute("UPDATE customer SET agent_id = ? WHERE customer_id = ?", [$newAgentId, $rCid]);
             ff_audit_log($db_class, $utype, (int)$uid, 'customer_agent_reassigned', 'customer', $rCid, ['agent_id' => $newAgentId]);
@@ -66,14 +67,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reassign_cid'], $_POS
                 $selectedAgentId = (int)($_POST['agent_id'] ?? 0);
                 $agentRow = $selectedAgentId > 0
                     ? $db_class->fetchOnePrepared(
-                        "SELECT agent_id, branch_id FROM agent WHERE agent_id = ? AND active_sts = 'Y'" . ($isSuperAdmin ? "" : " AND branch_id = ?") . " LIMIT 1",
-                        $isSuperAdmin ? [$selectedAgentId] : [$selectedAgentId, $admin_branch_id]
+                        "SELECT agent_id, branch_id FROM agent WHERE agent_id = ? AND active_sts = 'Y' AND {$scopeAgentsSql} LIMIT 1",
+                        array_merge([$selectedAgentId], $scopeAgentsParams)
                     )
                     : null;
                 if ($dup !== null) {
                     $reqErr = "Customer with mobile {$mob} already exists.";
                 } elseif ($agentRow === null) {
-                    $reqErr = "Please select a valid active Agent in your branch before approving.";
+                    $reqErr = "Please select a valid active Agent in your district before approving.";
                 } else {
                     $tz = new DateTimeZone('Asia/Kolkata');
                     $now = new DateTime('now', $tz);
@@ -125,13 +126,13 @@ $appRequests = $db_class->fetchAllPrepared("SELECT * FROM account_requests WHERE
 $q = trim((string)($_GET['q'] ?? ''));
 $kycFilter = (string)($_GET['kyc'] ?? 'all');
 
+[$custScopeSql, $params] = ff_branch_scope_clause('c.branch_id', $isSuperAdmin, $admin_district_branch_ids);
 $sql = "SELECT c.customer_id, c.name, c.mobileno, c.aadhar_card_no, c.performance_color,
                c.aadhar_card_verification_status, c.pan_verification_status, c.bank_verification_status,
                c.active_sts, c.agent_id, a.name AS agent_name
         FROM customer c
         LEFT JOIN agent a ON a.agent_id = c.agent_id
-        WHERE " . ($isSuperAdmin ? "1=1" : "c.branch_id = ?") . " AND c.deleted_at IS NULL";
-$params = $isSuperAdmin ? [] : [$admin_branch_id];
+        WHERE {$custScopeSql} AND c.deleted_at IS NULL";
 
 if ($kycFilter === 'pending') {
     $sql .= " AND (c.aadhar_card_verification_status = 'N' OR c.pan_verification_status = 'N' OR c.bank_verification_status = 'N')";

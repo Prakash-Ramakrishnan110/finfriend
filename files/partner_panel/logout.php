@@ -1,12 +1,5 @@
 <?php
-	session_start();
-	if(isset($_SESSION['partner_session']))
-	{
-	  $id = $_SESSION['partner_session'];
-	  unset($_SESSION['partner_session']);
-	}
-	//successfully stored 
-	header("Location: index.php");
-	exit();	
-	
-?>
+require_once("../library/security_helper.php");
+ff_destroy_web_session();
+header("Location: ../index.php?logged_out=1");
+exit();

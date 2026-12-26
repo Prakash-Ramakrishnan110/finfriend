@@ -66,8 +66,8 @@ if ($loan !== null) {
         }
     } elseif ($isAdmin) {
         $isSuper = strcasecmp((string)($_SESSION['admin_role'] ?? ''), 'Super Admin') === 0;
-        if (!$isSuper && (int)$loan['branch_id'] !== (int)($_SESSION['admin_branch_id'] ?? 0)) {
-            ff_deny_access($db, 'admin', (int)$_SESSION['admin_session'], 'Certificate belongs to another branch.', 'loan_disbursed', (int)$loan['loan_id']);
+        if (!ff_can_access_branch($db, 'admin', (int)$_SESSION['admin_session'], (int)($_SESSION['admin_district_id'] ?? 0), $isSuper, (int)$loan['branch_id'])) {
+            ff_deny_access($db, 'admin', (int)$_SESSION['admin_session'], 'Certificate belongs to another district.', 'loan_disbursed', (int)$loan['loan_id']);
         }
     } elseif ($isPartner) {
         $pBranches = ff_partner_branch_ids($db, (int)$_SESSION['partner_session']);

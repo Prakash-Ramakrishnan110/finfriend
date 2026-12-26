@@ -41,9 +41,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if ($current_pwdErr === '' && $new_pwdErr === '' && $confirm_pwdErr === '') {
         $hashed = DatabaseClass::hashPassword($new_pwd);
         $db_class->prepareAndExecute(
-            "UPDATE agent SET password = ?, original_password = '' WHERE agent_id = ? AND active_sts = 'Y'",
+            "UPDATE agent SET password = ?, original_password = '', must_change_password = 0, session_version = session_version + 1 WHERE agent_id = ? AND active_sts = 'Y'",
             [$hashed, $uid]
         );
+        $_SESSION['ff_session_version'] = (int)($_SESSION['ff_session_version'] ?? 1) + 1;
         header("Location: change-password.php?status=" . urlencode("Password successfully updated"));
         exit();
     }

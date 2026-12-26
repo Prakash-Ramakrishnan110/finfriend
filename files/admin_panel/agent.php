@@ -2,12 +2,14 @@
 include("admin-session-header.php");
 require_once("../library/password_reset_helper.php");
 
+[$agScopeSql, $agScopeParams] = ff_branch_scope_clause('branch_id', $isSuperAdmin, $admin_district_branch_ids);
+
 $resetLink = '';
 $resetAgentName = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reset_agent_id'])) {
     $aid = (int)$_POST['reset_agent_id'];
-    $agRow = $db_class->fetchOnePrepared("SELECT agent_id, name FROM agent WHERE agent_id = ? AND branch_id = ? LIMIT 1", [$aid, $admin_branch_id]);
-    if ($agRow !== null) {
+    $agRow = $db_class->fetchOnePrepared("SELECT agent_id, name, branch_id FROM agent WHERE agent_id = ? LIMIT 1", [$aid]);
+    if ($agRow !== null && ff_can_access_branch($db_class, $utype, (int)$uid, $admin_district_id, $isSuperAdmin, (int)$agRow['branch_id'])) {
         $tok = ff_create_password_reset_token($db_class, 'agent', (int)$agRow['agent_id'], $utype, (int)$uid);
         $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
         $host = (string)($_SERVER['HTTP_HOST'] ?? 'devasena.fusionengine.in');
@@ -19,9 +21,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reset_agent_id'])) {
 $agents = $db_class->fetchAllPrepared(
     "SELECT agent_id, name, mobileno, email_id, username, active_sts
      FROM agent
-     WHERE branch_id = ?
+     WHERE {$agScopeSql}
      ORDER BY agent_id DESC",
-    [$admin_branch_id]
+    $agScopeParams
 );
 ?>
 <!doctype html>

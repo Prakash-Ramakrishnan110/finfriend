@@ -96,3 +96,44 @@ function ff_verify_csrf(): bool
     $expected = (string)($_SESSION['ff_csrf_token'] ?? '');
     return $sent !== '' && $expected !== '' && hash_equals($expected, $sent);
 }
+
+function ff_send_no_cache_headers(): void
+{
+    if (!headers_sent()) {
+        header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+        header('Pragma: no-cache');
+        header('Expires: Thu, 01 Jan 1970 00:00:00 GMT');
+    }
+}
+
+function ff_destroy_web_session(): void
+{
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+        @session_start();
+    }
+    $_SESSION = [];
+    if (ini_get('session.use_cookies')) {
+        $params = session_get_cookie_params();
+        setcookie(
+            session_name(),
+            '',
+            time() - 42000,
+            $params['path'] ?: '/',
+            $params['domain'] ?: '',
+            (bool)$params['secure'],
+            (bool)$params['httponly']
+        );
+    }
+    @session_destroy();
+}
+
+function ff_enforce_staff_idle_timeout(int $timeoutSeconds = 1800): bool
+{
+    $now = time();
+    if (isset($_SESSION['ff_last_activity']) && ($now - (int)$_SESSION['ff_last_activity']) > $timeoutSeconds) {
+        ff_destroy_web_session();
+        return false;
+    }
+    $_SESSION['ff_last_activity'] = $now;
+    return true;
+}
