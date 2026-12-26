@@ -1,6 +1,5 @@
 <?php
 include("admin-session-header.php");
-ff_require_super_admin($isSuperAdmin, $db_class, $utype, $uid);
 require_once("../library/password_reset_helper.php");
 require_once("../library/account_delete_helper.php");
 

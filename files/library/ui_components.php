@@ -46,7 +46,7 @@ function ff_get_menu_items(string $role, bool $isSuperAdmin = false): array
             ['label' => 'Loans',       'href' => 'loan-request.php?request_type=Requested','icon' => 'loan',      'match' => ['loan-request.php', 'loan-request2.php', 'loan-request-date.php', 'loan-details.php', 'fine-request.php', 'fine-request2.php']],
             ['label' => 'Collections', 'href' => 'agent-collection.php',                   'icon' => 'collect',   'match' => ['agent-collection.php', 'agent-collection2.php', 'agent-collection3.php', 'agent-past-collection.php', 'cash-handover.php', 'payment-proofs.php']],
             ['label' => 'Finance',     'href' => 'deposit.php',                            'icon' => 'funds',     'match' => ['deposit.php', 'add-deposit.php']],
-            ['label' => 'People',      'href' => 'agent.php',                              'icon' => 'users',     'match' => $isSuperAdmin ? ['agent.php', 'add-agent.php', 'partner.php', 'add-partner.php', 'admin.php', 'add-admin.php'] : ['agent.php', 'add-agent.php']],
+            ['label' => 'People',      'href' => 'agent.php',                              'icon' => 'users',     'match' => $isSuperAdmin ? ['agent.php', 'add-agent.php', 'partner.php', 'add-partner.php', 'admin.php', 'add-admin.php'] : ['agent.php', 'add-agent.php', 'partner.php', 'add-partner.php']],
             ['label' => 'Reports',     'href' => $isSuperAdmin ? 'reports.php' : 'cash-in-out.php', 'icon' => 'report', 'match' => $isSuperAdmin ? ['reports.php', 'cash-in-out.php', 'interest-report.php', 'outstanding-amount.php', 'outstanding-amount0.php'] : ['cash-in-out.php', 'interest-report.php', 'outstanding-amount.php', 'outstanding-amount0.php']],
             ['label' => 'Support',     'href' => 'support.php',                            'icon' => 'support',   'match' => ['support.php']],
             ['label' => 'Settings',    'href' => $isSuperAdmin ? 'districts.php' : 'messages.php', 'icon' => 'settings', 'match' => $isSuperAdmin ? ['districts.php', 'branch.php', 'messages.php', 'audit-log.php', 'profile.php'] : ['messages.php', 'profile.php']],
@@ -102,13 +102,14 @@ function ff_get_section_tabs(string $role, bool $isSuperAdmin, string $current):
                 ],
             ],
             [
-                'match' => $isSuperAdmin ? ['agent.php', 'add-agent.php', 'partner.php', 'add-partner.php', 'admin.php', 'add-admin.php'] : ['agent.php', 'add-agent.php'],
+                'match' => $isSuperAdmin ? ['agent.php', 'add-agent.php', 'partner.php', 'add-partner.php', 'admin.php', 'add-admin.php'] : ['agent.php', 'add-agent.php', 'partner.php', 'add-partner.php'],
                 'tabs' => $isSuperAdmin ? [
                     ['label' => 'Agents',   'href' => 'agent.php',   'active' => in_array($current, ['agent.php', 'add-agent.php'], true)],
                     ['label' => 'Partners', 'href' => 'partner.php', 'active' => in_array($current, ['partner.php', 'add-partner.php'], true)],
                     ['label' => 'Admins',   'href' => 'admin.php',   'active' => in_array($current, ['admin.php', 'add-admin.php'], true)],
                 ] : [
                     ['label' => 'Agents',   'href' => 'agent.php',   'active' => in_array($current, ['agent.php', 'add-agent.php'], true)],
+                    ['label' => 'Partners', 'href' => 'partner.php', 'active' => in_array($current, ['partner.php', 'add-partner.php'], true)],
                 ],
             ],
             [
