@@ -131,6 +131,85 @@ function ff_ensure_must_change_password_columns(DatabaseClass $db): void
         return;
     }
     $done = true;
+
+    try {
+        $db->prepareAndExecute(
+            "CREATE TABLE IF NOT EXISTS districts (
+              district_id INT NOT NULL AUTO_INCREMENT,
+              name VARCHAR(150) NOT NULL,
+              code VARCHAR(30) NOT NULL DEFAULT '',
+              active_sts ENUM('Y','N') NOT NULL DEFAULT 'Y',
+              created_by VARCHAR(50) NOT NULL DEFAULT 'Super Admin',
+              created_by_id BIGINT NOT NULL DEFAULT 0,
+              created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+              updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+              PRIMARY KEY (district_id),
+              UNIQUE KEY uq_districts_name (name)
+            )"
+        );
+        $d1 = $db->fetchOnePrepared("SELECT district_id FROM districts WHERE district_id = 1 LIMIT 1");
+        if ($d1 === null) {
+            $db->prepareAndExecute("INSERT IGNORE INTO districts (district_id, name, code, active_sts) VALUES (1, 'Primary District', 'DIST-01', 'Y')");
+        }
+
+        $bDist = $db->fetchOnePrepared(
+            "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'branch' AND COLUMN_NAME = 'district_id' LIMIT 1"
+        );
+        if ($bDist === null) {
+            $db->prepareAndExecute(
+                "ALTER TABLE branch
+                  ADD COLUMN district_id INT NOT NULL DEFAULT 0 AFTER branch_id,
+                  ADD COLUMN partner_id BIGINT NOT NULL DEFAULT 0 AFTER district_id,
+                  ADD COLUMN outlet_code VARCHAR(30) NOT NULL DEFAULT '' AFTER partner_id,
+                  ADD INDEX idx_branch_district (district_id),
+                  ADD INDEX idx_branch_partner (partner_id)"
+            );
+            $db->prepareAndExecute("UPDATE branch SET district_id = 1 WHERE district_id = 0");
+            $db->prepareAndExecute("UPDATE branch SET partner_id = created_by_id WHERE created_by = 'partner' AND partner_id = 0");
+        }
+
+        $aDist = $db->fetchOnePrepared(
+            "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'admin' AND COLUMN_NAME = 'district_id' LIMIT 1"
+        );
+        if ($aDist === null) {
+            $db->prepareAndExecute("ALTER TABLE admin ADD COLUMN district_id INT NOT NULL DEFAULT 0 AFTER branch_id, ADD INDEX idx_admin_district (district_id)");
+            $db->prepareAndExecute(
+                "UPDATE admin a INNER JOIN branch b ON b.branch_id = a.branch_id
+                 SET a.district_id = b.district_id
+                 WHERE a.users_type <> 'Super Admin' AND a.district_id = 0"
+            );
+        }
+
+        $abExists = $db->fetchOnePrepared(
+            "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'admin_branches' LIMIT 1"
+        );
+        if ($abExists === null) {
+            $db->prepareAndExecute(
+                "CREATE TABLE IF NOT EXISTS admin_branches (
+                  id INT NOT NULL AUTO_INCREMENT,
+                  admin_id INT NOT NULL,
+                  branch_id INT NOT NULL,
+                  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                  PRIMARY KEY (id),
+                  UNIQUE KEY uq_admin_branch (admin_id, branch_id),
+                  KEY idx_ab_branch (branch_id)
+                )"
+            );
+            $db->prepareAndExecute(
+                "INSERT IGNORE INTO admin_branches (admin_id, branch_id)
+                 SELECT a.admin_id, b.branch_id
+                 FROM admin a
+                 INNER JOIN branch b ON (
+                   (a.district_id > 0 AND b.district_id = a.district_id)
+                   OR (a.district_id = 0 AND b.branch_id = a.branch_id)
+                 )
+                 WHERE a.users_type <> 'Super Admin'"
+            );
+        }
+    } catch (Throwable $e) {
+        // Ignore if schema check/alter is not permitted
+    }
+
     $tables = ['admin', 'partner', 'agent', 'customer'];
     foreach ($tables as $tbl) {
         try {
