@@ -139,10 +139,21 @@ function ff_render_sidebar(string $role): void
 function ff_render_topbar(string $role, string $userLabel = '', bool $isLoggedIn = true): void
 {
   $dateStr = date('d M Y, h:i A');
+  $dispName = trim((string)($_SESSION['ff_display_name'] ?? ''));
+  $dispRole = trim((string)($_SESSION['ff_role_label'] ?? ''));
+  $dispDist = trim((string)($_SESSION['ff_district_label'] ?? ''));
   ?>
   <header class="ff-topbar ff-topbar-fixed">
-    <div style="display:flex; align-items:center; gap:10px;">
-      <?php if ($userLabel !== ''): ?>
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+      <?php if ($dispName !== ''): ?>
+        <span style="font-weight:700; font-size:14px; color:var(--ff-black);"><?= htmlspecialchars($dispName) ?></span>
+        <?php if ($dispRole !== ''): ?>
+          <span class="ff-badge ff-badge-info" style="font-size:11px;"><?= htmlspecialchars($dispRole) ?></span>
+        <?php endif; ?>
+        <?php if ($dispDist !== ''): ?>
+          <span class="ff-badge ff-badge-warning" style="font-size:11px;"><?= htmlspecialchars($dispDist) ?></span>
+        <?php endif; ?>
+      <?php elseif ($userLabel !== ''): ?>
         <span style="font-weight:700; font-size:14px; color:var(--ff-black);"><?= htmlspecialchars($userLabel) ?></span>
       <?php endif; ?>
     </div>

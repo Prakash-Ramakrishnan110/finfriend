@@ -39,9 +39,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         } else {
             $hash = DatabaseClass::hashPassword($new);
             $db_class->prepareAndExecute(
-                "UPDATE admin SET users_login_password = ?, users_original_password = '' WHERE admin_id = ?",
+                "UPDATE admin SET users_login_password = ?, users_original_password = '', must_change_password = 0, session_version = session_version + 1 WHERE admin_id = ?",
                 [$hash, $uid]
             );
+            $_SESSION['ff_session_version'] = (int)($_SESSION['ff_session_version'] ?? 1) + 1;
             $pwdMsg = "Password updated successfully.";
         }
     }
