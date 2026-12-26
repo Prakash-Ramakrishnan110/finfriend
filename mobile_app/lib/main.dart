@@ -364,7 +364,11 @@ class _PassbookShellState extends State<PassbookShell> {
   }
 
   Future<void> _openUpiApp(double amt) async {
-    final upiId = (_cfg['upi_id'] ?? 'devasena@upi').toString();
+    final upiId = (_cfg['upi_id'] ?? '').toString().trim();
+    if (upiId.isEmpty) {
+      _toast('UPI payment is not enabled yet. Please contact your branch or agent.');
+      return;
+    }
     final url = 'upi://pay?pa=${Uri.encodeComponent(upiId)}&pn=Devasena&am=${amt.toStringAsFixed(2)}&cu=INR&tn=${Uri.encodeComponent('Devasena Payment')}';
     final ok = await NativeLauncher.openUrl(url);
     if (!ok) {
@@ -884,12 +888,35 @@ class _PassbookShellState extends State<PassbookShell> {
 
   Widget _buildPayTab() {
     final amt = _nextDueAmount() > 0 ? _nextDueAmount() : 1000.0;
-    final upiId = (_cfg['upi_id'] ?? 'devasena@upi').toString();
+    final upiId = (_cfg['upi_id'] ?? '').toString().trim();
+    final upiEnabled = upiId.isNotEmpty;
+    final rzpEnabled = _cfg['razorpay_enabled'] == true;
     final rzpMode = (_cfg['razorpay_mode'] ?? 'test').toString();
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        if (!rzpEnabled && !upiEnabled)
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: DevasenaColors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: DevasenaColors.border),
+            ),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Online Payment Unavailable', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                SizedBox(height: 6),
+                Text(
+                  'Online UPI and card payments are not enabled yet. Please pay via cash at your branch or to your assigned agent.',
+                  style: TextStyle(fontSize: 13, color: DevasenaColors.muted, height: 1.4),
+                ),
+              ],
+            ),
+          ),
+        if (rzpEnabled) ...[
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -928,6 +955,8 @@ class _PassbookShellState extends State<PassbookShell> {
           ),
         ),
         const SizedBox(height: 14),
+        ],
+        if (upiEnabled) ...[
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -1033,6 +1062,7 @@ class _PassbookShellState extends State<PassbookShell> {
           ),
         ),
         const SizedBox(height: 12),
+        ],
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -1287,6 +1317,7 @@ class _PassbookShellState extends State<PassbookShell> {
           ),
         ),
         const SizedBox(height: 12),
+        ],
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
