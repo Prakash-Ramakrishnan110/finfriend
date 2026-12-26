@@ -149,6 +149,7 @@ $receipts = $db_class->fetchAllPrepared(
 );
 
 $rzpKey = ff_env('RAZORPAY_KEY_ID', '');
+$upiId = trim(ff_env('DEVASENA_UPI_ID', ''));
 
 ff_json_out([
     'ok' => true,
@@ -167,7 +168,8 @@ ff_json_out([
     'paid_loans' => $paidLoans,
     'receipts' => $receipts,
     'app_config' => [
-        'upi_id' => ff_env('DEVASENA_UPI_ID', 'devasena@upi'),
+        'upi_id' => $upiId,
+        'upi_enabled' => $upiId !== '',
         'whatsapp_number' => ff_env('DEVASENA_WHATSAPP', '917418132954'),
         'support_phone' => ff_env('DEVASENA_SUPPORT_PHONE', '7418132954'),
         'razorpay_enabled' => $rzpKey !== '',
