@@ -43,9 +43,19 @@ $dateStr = (new DateTime('now', new DateTimeZone('Asia/Kolkata')))->format('d M 
     }
     .ff-portal-grid {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 12px;
       margin-top: 20px;
+    }
+    @media (max-width: 768px) {
+      .ff-portal-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 480px) {
+      .ff-portal-grid {
+        grid-template-columns: 1fr;
+      }
     }
     .ff-portal-card {
       display: flex;
@@ -126,10 +136,18 @@ $dateStr = (new DateTime('now', new DateTimeZone('Asia/Kolkata')))->format('d M 
       </div>
 
       <div class="ff-portal-grid">
+        <a href="admin_panel/?role=super_admin" class="ff-portal-card">
+          <div>
+            <span class="ff-portal-icon"><?= ff_svg_icon('settings') ?></span>
+            <div style="font-weight:700; font-size:15px; margin-top:10px;">Super Admin</div>
+          </div>
+          <span class="ff-portal-cta">Sign In &rarr;</span>
+        </a>
+
         <a href="admin_panel/" class="ff-portal-card">
           <div>
             <span class="ff-portal-icon"><?= ff_svg_icon('dashboard') ?></span>
-            <div style="font-weight:700; font-size:15px; margin-top:10px;">Admin Portal</div>
+            <div style="font-weight:700; font-size:15px; margin-top:10px;">District Admin</div>
           </div>
           <span class="ff-portal-cta">Sign In &rarr;</span>
         </a>

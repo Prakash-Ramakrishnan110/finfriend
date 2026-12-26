@@ -221,8 +221,9 @@ function ff_render_bottom_nav(string $role): void
 
 function ff_render_auth_page(string $role, array $opts = []): void
 {
+    $isSuperHint = ($role === 'admin' && (string)($_GET['role'] ?? '') === 'super_admin');
     $title = match ($role) {
-        'admin'   => 'Admin Login',
+        'admin'   => $isSuperHint ? 'Super Admin Login' : 'District Admin Login',
         'partner' => 'Partner Login',
         'agent'   => 'Agent Login',
         default   => 'Customer Login',
