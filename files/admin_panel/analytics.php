@@ -469,6 +469,15 @@ $topAgentAmounts = array_map(static fn(array $r): float => round((float)$r['coll
 (function () {
   if (typeof Chart === 'undefined') return;
 
+  var dashFont = "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+  if (Chart.defaults && Chart.defaults.font) {
+    Chart.defaults.font.family = dashFont;
+    Chart.defaults.color = '#374151';
+  } else if (Chart.defaults && Chart.defaults.global) {
+    Chart.defaults.global.defaultFontFamily = dashFont;
+    Chart.defaults.global.defaultFontColor = '#374151';
+  }
+
   var fmtINR = function (v) {
     return '₹' + Number(v || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 });
   };
