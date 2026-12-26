@@ -237,15 +237,17 @@ $upiGpayAmt = 0.0;
 $appProofAmt = 0.0;
 
 $collModeRows = $db_class->fetchAllPrepared(
-    "SELECT LOWER(COALESCE(loan_payment_type, '')) AS ptype, COALESCE(transaction_id, '') AS txn, COALESCE(SUM(total_amount), 0) AS s
+    "SELECT LOWER(COALESCE(loan_payment_type, '')) AS ptype,
+            CASE WHEN COALESCE(transaction_id, '') <> '' THEN 1 ELSE 0 END AS has_txn,
+            COALESCE(SUM(total_amount), 0) AS s
      FROM loan_collection
      WHERE {$branchScopeSql} AND REPLACE(LEFT(loan_paid_date, 10), '/', '-') BETWEEN ? AND ?
-     GROUP BY ptype, CASE WHEN COALESCE(transaction_id, '') <> '' THEN 1 ELSE 0 END",
+     GROUP BY ptype, has_txn",
     array_merge($branchScopeParams, [$fFrom, $fTo])
 );
 foreach ($collModeRows as $r) {
     $ptype = (string)$r['ptype'];
-    $hasTxn = trim((string)$r['txn']) !== '';
+    $hasTxn = (int)($r['has_txn'] ?? 0) === 1;
     $amt = (float)$r['s'];
     if ($ptype === 'cash') {
         $cashAmt += $amt;
