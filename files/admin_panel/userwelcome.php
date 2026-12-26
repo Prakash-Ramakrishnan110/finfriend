@@ -5,85 +5,143 @@ $timezone = new DateTimeZone("Asia/Kolkata");
 $now = new DateTime('now', $timezone);
 $todaySlash = $now->format('Y/m/d');
 
-$disbursedRow = $db_class->fetchOnePrepared(
-    "SELECT COALESCE(SUM(disbursed_amount), 0) AS total FROM loan_disbursed WHERE branch_id = ?",
-    [$admin_branch_id]
-);
-$totalDisbursed = (float)($disbursedRow['total'] ?? 0);
-
-$collectedTodayRow = $db_class->fetchOnePrepared(
-    "SELECT COALESCE(SUM(total_amount), 0) AS total FROM loan_collection WHERE branch_id = ? AND loan_paid_date = ?",
-    [$admin_branch_id, $todaySlash]
-);
-$collectedToday = (float)($collectedTodayRow['total'] ?? 0);
-
-$outstandingRow = $db_class->fetchOnePrepared(
-    "SELECT COALESCE(SUM(loan_due_amount), 0) AS total FROM loan_schedule WHERE branch_id = ? AND loan_payment_status = 'pending'",
-    [$admin_branch_id]
-);
-$outstanding = (float)($outstandingRow['total'] ?? 0);
-
-$overdueRow = $db_class->fetchOnePrepared(
-    "SELECT COALESCE(SUM(loan_due_amount), 0) AS total FROM loan_schedule WHERE branch_id = ? AND loan_payment_status = 'pending' AND loan_due_date < ?",
-    [$admin_branch_id, $todaySlash]
-);
-$overdue = (float)($overdueRow['total'] ?? 0);
-
-$pendingKycRow = $db_class->fetchOnePrepared(
-    "SELECT COUNT(*) AS cnt FROM customer WHERE branch_id = ? AND (aadhar_card_verification_status = 'N' OR pan_verification_status = 'N' OR bank_verification_status = 'N')",
-    [$admin_branch_id]
-);
-$pendingKyc = (int)($pendingKycRow['cnt'] ?? 0);
-
-$pendingReqRow = $db_class->fetchOnePrepared(
-    "SELECT COUNT(*) AS cnt FROM loan_request WHERE branch_id = ? AND request_status = 'Requested'",
-    [$admin_branch_id]
-);
-$pendingReq = (int)($pendingReqRow['cnt'] ?? 0);
-
-$availFundsRow = $db_class->fetchOnePrepared(
-    "SELECT COALESCE(SUM(amount), 0) AS total, COUNT(*) AS cnt FROM loan WHERE branch_id = ? AND loan_status IN ('Sales', 'Re-Sales')",
-    [$admin_branch_id]
-);
-$availFunds = (float)($availFundsRow['total'] ?? 0);
-$availSlots = (int)($availFundsRow['cnt'] ?? 0);
-
-$fineReqRow = $db_class->fetchOnePrepared(
-    "SELECT COUNT(*) AS cnt FROM loan_schedule WHERE branch_id = ? AND fine_request_status = 'Requested'",
-    [$admin_branch_id]
-);
-$fineReq = (int)($fineReqRow['cnt'] ?? 0);
-
-// Last 4 months Disbursed vs Collected
-$months = [];
-$maxChartVal = 1.0;
-for ($i = 3; $i >= 0; $i--) {
-    $mDate = (clone $now)->modify("-{$i} months");
-    $prefix = $mDate->format('Y/m');
-    $label = $mDate->format('M');
-    $dRow = $db_class->fetchOnePrepared(
-        "SELECT COALESCE(SUM(disbursed_amount), 0) AS total FROM loan_disbursed WHERE branch_id = ? AND disbursed_date LIKE ?",
-        [$admin_branch_id, $prefix . '%']
-    );
-    $cRow = $db_class->fetchOnePrepared(
-        "SELECT COALESCE(SUM(total_amount), 0) AS total FROM loan_collection WHERE branch_id = ? AND loan_paid_date LIKE ?",
-        [$admin_branch_id, $prefix . '%']
-    );
-    $dVal = (float)($dRow['total'] ?? 0);
-    $cVal = (float)($cRow['total'] ?? 0);
-    $maxChartVal = max($maxChartVal, $dVal, $cVal);
-    $months[] = ['label' => $label, 'disbursed' => $dVal, 'collected' => $cVal];
+$scopeKey = $isSuperAdmin ? 'sa' : ('d_' . md5(implode(',', $admin_district_branch_ids)));
+$cacheFile = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'ff_dash_v1_' . $scopeKey . '.json';
+$cached = null;
+if (is_file($cacheFile) && (time() - (int)@filemtime($cacheFile)) < 15) {
+    $rawCache = @file_get_contents($cacheFile);
+    if (is_string($rawCache) && $rawCache !== '') {
+        $decoded = json_decode($rawCache, true);
+        if (is_array($decoded)) {
+            $cached = $decoded;
+        }
+    }
 }
 
-$todaysDues = $db_class->fetchAllPrepared(
-    "SELECT ls.loan_schedule_id, ls.loan_due_date, ls.loan_due_amount, c.name AS customer_name, c.mobileno
-     FROM loan_schedule ls
-     LEFT JOIN customer c ON c.customer_id = ls.customer_id
-     WHERE ls.branch_id = ? AND ls.loan_payment_status = 'pending' AND ls.loan_due_date <= ?
-     ORDER BY ls.loan_due_date ASC
-     LIMIT 10",
-    [$admin_branch_id, $todaySlash]
-);
+if ($cached !== null) {
+    $totalDisbursed = (float)($cached['totalDisbursed'] ?? 0);
+    $collectedToday = (float)($cached['collectedToday'] ?? 0);
+    $outstanding = (float)($cached['outstanding'] ?? 0);
+    $overdue = (float)($cached['overdue'] ?? 0);
+    $pendingKyc = (int)($cached['pendingKyc'] ?? 0);
+    $pendingReq = (int)($cached['pendingReq'] ?? 0);
+    $availFunds = (float)($cached['availFunds'] ?? 0);
+    $availSlots = (int)($cached['availSlots'] ?? 0);
+    $fineReq = (int)($cached['fineReq'] ?? 0);
+    $months = is_array($cached['months'] ?? null) ? $cached['months'] : [];
+    $maxChartVal = (float)($cached['maxChartVal'] ?? 1.0);
+    $todaysDues = is_array($cached['todaysDues'] ?? null) ? $cached['todaysDues'] : [];
+} else {
+    [$bSql, $bParams] = ff_branch_scope_clause('branch_id', $isSuperAdmin, $admin_district_branch_ids);
+
+    $disbursedRow = $db_class->fetchOnePrepared(
+        "SELECT COALESCE(SUM(disbursed_amount), 0) AS total FROM loan_disbursed WHERE {$bSql}",
+        $bParams
+    );
+    $totalDisbursed = (float)($disbursedRow['total'] ?? 0);
+
+    $collectedTodayRow = $db_class->fetchOnePrepared(
+        "SELECT COALESCE(SUM(total_amount), 0) AS total FROM loan_collection WHERE {$bSql} AND loan_paid_date = ?",
+        array_merge($bParams, [$todaySlash])
+    );
+    $collectedToday = (float)($collectedTodayRow['total'] ?? 0);
+
+    // Combine outstanding, overdue, and fine requests into 1 loan_schedule scan
+    $schedRow = $db_class->fetchOnePrepared(
+        "SELECT
+            COALESCE(SUM(CASE WHEN loan_payment_status = 'pending' THEN loan_due_amount ELSE 0 END), 0) AS outstanding,
+            COALESCE(SUM(CASE WHEN loan_payment_status = 'pending' AND loan_due_date < ? THEN loan_due_amount ELSE 0 END), 0) AS overdue,
+            COALESCE(SUM(CASE WHEN fine_request_status = 'Requested' THEN 1 ELSE 0 END), 0) AS fine_req
+         FROM loan_schedule
+         WHERE {$bSql}",
+        array_merge([$todaySlash], $bParams)
+    );
+    $outstanding = (float)($schedRow['outstanding'] ?? 0);
+    $overdue = (float)($schedRow['overdue'] ?? 0);
+    $fineReq = (int)($schedRow['fine_req'] ?? 0);
+
+    $pendingKycRow = $db_class->fetchOnePrepared(
+        "SELECT COUNT(*) AS cnt FROM customer WHERE {$bSql} AND (aadhar_card_verification_status = 'N' OR pan_verification_status = 'N' OR bank_verification_status = 'N')",
+        $bParams
+    );
+    $pendingKyc = (int)($pendingKycRow['cnt'] ?? 0);
+
+    $pendingReqRow = $db_class->fetchOnePrepared(
+        "SELECT COUNT(*) AS cnt FROM loan_request WHERE {$bSql} AND request_status = 'Requested'",
+        $bParams
+    );
+    $pendingReq = (int)($pendingReqRow['cnt'] ?? 0);
+
+    $availFundsRow = $db_class->fetchOnePrepared(
+        "SELECT COALESCE(SUM(amount), 0) AS total, COUNT(*) AS cnt FROM loan WHERE {$bSql} AND loan_status IN ('Sales', 'Re-Sales')",
+        $bParams
+    );
+    $availFunds = (float)($availFundsRow['total'] ?? 0);
+    $availSlots = (int)($availFundsRow['cnt'] ?? 0);
+
+    // Last 4 months Disbursed vs Collected in 2 grouped queries instead of 8 loop queries
+    $minPrefix = (clone $now)->modify('-3 months')->format('Y/m') . '/01';
+    $dGrouped = $db_class->fetchAllPrepared(
+        "SELECT LEFT(disbursed_date, 7) AS ym, COALESCE(SUM(disbursed_amount), 0) AS total
+         FROM loan_disbursed
+         WHERE {$bSql} AND disbursed_date >= ?
+         GROUP BY LEFT(disbursed_date, 7)",
+        array_merge($bParams, [$minPrefix])
+    );
+    $cGrouped = $db_class->fetchAllPrepared(
+        "SELECT LEFT(loan_paid_date, 7) AS ym, COALESCE(SUM(total_amount), 0) AS total
+         FROM loan_collection
+         WHERE {$bSql} AND loan_paid_date >= ?
+         GROUP BY LEFT(loan_paid_date, 7)",
+        array_merge($bParams, [$minPrefix])
+    );
+    $dMap = [];
+    foreach ($dGrouped as $r) {
+        $dMap[(string)$r['ym']] = (float)$r['total'];
+    }
+    $cMap = [];
+    foreach ($cGrouped as $r) {
+        $cMap[(string)$r['ym']] = (float)$r['total'];
+    }
+
+    $months = [];
+    $maxChartVal = 1.0;
+    for ($i = 3; $i >= 0; $i--) {
+        $mDate = (clone $now)->modify("-{$i} months");
+        $prefix = $mDate->format('Y/m');
+        $label = $mDate->format('M');
+        $dVal = $dMap[$prefix] ?? 0.0;
+        $cVal = $cMap[$prefix] ?? 0.0;
+        $maxChartVal = max($maxChartVal, $dVal, $cVal);
+        $months[] = ['label' => $label, 'disbursed' => $dVal, 'collected' => $cVal];
+    }
+
+    [$lsScopeSql, $lsScopeParams] = ff_branch_scope_clause('ls.branch_id', $isSuperAdmin, $admin_district_branch_ids);
+    $todaysDues = $db_class->fetchAllPrepared(
+        "SELECT ls.loan_schedule_id, ls.loan_due_date, ls.loan_due_amount, c.name AS customer_name, c.mobileno
+         FROM loan_schedule ls
+         LEFT JOIN customer c ON c.customer_id = ls.customer_id
+         WHERE {$lsScopeSql} AND ls.loan_payment_status = 'pending' AND ls.loan_due_date <= ?
+         ORDER BY ls.loan_due_date ASC
+         LIMIT 10",
+        array_merge($lsScopeParams, [$todaySlash])
+    );
+
+    @file_put_contents($cacheFile, json_encode([
+        'totalDisbursed' => $totalDisbursed,
+        'collectedToday' => $collectedToday,
+        'outstanding' => $outstanding,
+        'overdue' => $overdue,
+        'pendingKyc' => $pendingKyc,
+        'pendingReq' => $pendingReq,
+        'availFunds' => $availFunds,
+        'availSlots' => $availSlots,
+        'fineReq' => $fineReq,
+        'months' => $months,
+        'maxChartVal' => $maxChartVal,
+        'todaysDues' => $todaysDues,
+    ]), LOCK_EX);
+}
 ?>
 <!doctype html>
 <html lang="en" dir="ltr">

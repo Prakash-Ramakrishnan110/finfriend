@@ -9,12 +9,12 @@ private $port;
 private $username;
 private $password;
 private $dbname;
-public $connection;
+private ?mysqli $lazyMysqli = null;
 public $db;
 public ?PDO $pdo = null;
 
 
-// Start -- DB Connection Create
+// Start -- DB Connection Create (lazy mysqli so PDO-only requests don't open 2 DB connections)
 function __construct()
 {
 	$this->host = ff_env('DB_HOST', 'localhost');
@@ -22,14 +22,24 @@ function __construct()
 	$this->username = ff_env('DB_USER', '');
 	$this->password = ff_env('DB_PASS', '');
 	$this->dbname = ff_env('DB_NAME', '');
-
-	$this->connection = new mysqli($this->host, $this->username, $this->password, $this->dbname, $this->port);
-	if ($this->connection->connect_error) {
-		error_log("DB connection failed: " . $this->connection->connect_error);
-		die("Database connection unavailable.");
-	}
-	$this->connection->set_charset("utf8mb4");
 	$this->db = $this->dbname;
+}
+
+public function __get(string $name)
+{
+	if ($name === 'connection') {
+		if ($this->lazyMysqli === null) {
+			$conn = new mysqli($this->host, $this->username, $this->password, $this->dbname, $this->port);
+			if ($conn->connect_error) {
+				error_log("DB connection failed: " . $conn->connect_error);
+				die("Database connection unavailable.");
+			}
+			$conn->set_charset("utf8mb4");
+			$this->lazyMysqli = $conn;
+		}
+		return $this->lazyMysqli;
+	}
+	return null;
 }
 //End -- DB Connection create
 
