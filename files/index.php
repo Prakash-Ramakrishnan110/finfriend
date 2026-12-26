@@ -4,6 +4,7 @@ require_once __DIR__ . '/library/databaseclass.php';
 require_once __DIR__ . '/library/auth_scope.php';
 require_once __DIR__ . '/library/security_helper.php';
 require_once __DIR__ . '/library/audit_helper.php';
+require_once __DIR__ . '/library/totp_helper.php';
 require_once __DIR__ . '/library/ui_components.php';
 
 ff_send_no_cache_headers();
@@ -25,6 +26,7 @@ $db_class = new DatabaseClass();
 ff_ensure_must_change_password_columns($db_class);
 $err = '';
 $usernameVal = '';
+$need2fa = !empty($_SESSION['ff_pending_2fa_admin_id']) && !empty($_SESSION['ff_pending_2fa_exp']) && time() <= (int)$_SESSION['ff_pending_2fa_exp'];
 
 if (!empty($_GET['timeout'])) {
   $err = 'Your session expired due to inactivity. Please sign in again.';
@@ -32,7 +34,40 @@ if (!empty($_GET['timeout'])) {
   $err = '';
 }
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['totp_step'])) {
+  if (!ff_verify_csrf()) {
+    $err = 'Invalid or expired form token. Please refresh and try again.';
+  } elseif (!$need2fa) {
+    unset($_SESSION['ff_pending_2fa_admin_id'], $_SESSION['ff_pending_2fa_exp']);
+    $need2fa = false;
+    $err = '2FA session expired. Please sign in again.';
+  } else {
+    $pAdminId = (int)$_SESSION['ff_pending_2fa_admin_id'];
+    $code = (string)($_POST['totp_code'] ?? '');
+    $row = $db_class->fetchOnePrepared(
+      "SELECT admin_id, branch_id, district_id, users_type, users_active_sts, session_version, totp_secret, totp_enabled FROM admin WHERE admin_id = ? AND users_active_sts = 'Y' LIMIT 1",
+      [$pAdminId]
+    );
+    if ($row && (int)($row['totp_enabled'] ?? 0) === 1 && ff_totp_verify_code((string)($row['totp_secret'] ?? ''), $code)) {
+      session_regenerate_id(true);
+      $_SESSION = [
+        'admin_session' => (int)$row['admin_id'],
+        'admin_branch_id' => (int)$row['branch_id'],
+        'admin_district_id' => (int)($row['district_id'] ?? 0),
+        'admin_role' => (string)$row['users_type'],
+        'ff_session_version' => (int)($row['session_version'] ?? 1),
+        'ff_last_activity' => time(),
+      ];
+      $now = new DateTime('now', new DateTimeZone('Asia/Kolkata'));
+      $db_class->prepareAndExecute("UPDATE admin SET users_last_login_date = ?, users_last_login_time = ? WHERE admin_id = ?", [$now->format('Y/m/d'), $now->format('H:i:s'), (int)$row['admin_id']]);
+      header('Location: admin_panel/userwelcome.php');
+      exit();
+    }
+    $err = 'Invalid 6-digit Authenticator code.';
+  }
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['totp_step'])) {
   $usernameVal = trim((string) ($_POST['username'] ?? ''));
   $rawPw = (string) ($_POST['password'] ?? '');
   $genericErr = 'Invalid username or password.';
@@ -47,7 +82,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       $err = $limitErr;
     } else {
       $adminHits = $db_class->fetchAllPrepared(
-        "SELECT admin_id, users_contact_name, users_login_password, branch_id, district_id, users_type, users_active_sts, session_version
+        "SELECT admin_id, users_contact_name, users_login_password, branch_id, district_id, users_type, users_active_sts, session_version, totp_enabled
                  FROM admin WHERE users_login_username = ?",
         [$usernameVal]
       );
@@ -72,25 +107,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $row = $adminHits[0];
         if (($row['users_active_sts'] ?? '') === 'Y' && DatabaseClass::verifyPassword($rawPw, (string) $row['users_login_password'])) {
           ff_clear_login_failures('staff_unified', $usernameVal);
-          session_regenerate_id(true);
-          $_SESSION = [
-            'admin_session' => (int) $row['admin_id'],
-            'admin_branch_id' => (int) $row['branch_id'],
-            'admin_district_id' => (int) ($row['district_id'] ?? 0),
-            'admin_role' => (string) $row['users_type'],
-            'ff_session_version' => (int) ($row['session_version'] ?? 1),
-            'ff_last_activity' => time(),
-          ];
           if (DatabaseClass::needsPasswordRehash((string) $row['users_login_password'])) {
             $db_class->prepareAndExecute("UPDATE admin SET users_login_password = ? WHERE admin_id = ?", [DatabaseClass::hashPassword($rawPw), (int) $row['admin_id']]);
           }
-          $now = new DateTime('now', new DateTimeZone('Asia/Kolkata'));
-          $db_class->prepareAndExecute("UPDATE admin SET users_last_login_date = ?, users_last_login_time = ? WHERE admin_id = ?", [$now->format('Y/m/d'), $now->format('H:i:s'), (int) $row['admin_id']]);
-          header('Location: admin_panel/userwelcome.php');
-          exit();
+          if (strcasecmp((string)$row['users_type'], 'Super Admin') === 0 && (int)($row['totp_enabled'] ?? 0) === 1) {
+            session_regenerate_id(true);
+            $_SESSION['ff_pending_2fa_admin_id'] = (int)$row['admin_id'];
+            $_SESSION['ff_pending_2fa_exp'] = time() + 300;
+            $need2fa = true;
+          } else {
+            session_regenerate_id(true);
+            $_SESSION = [
+              'admin_session' => (int) $row['admin_id'],
+              'admin_branch_id' => (int) $row['branch_id'],
+              'admin_district_id' => (int) ($row['district_id'] ?? 0),
+              'admin_role' => (string) $row['users_type'],
+              'ff_session_version' => (int) ($row['session_version'] ?? 1),
+              'ff_last_activity' => time(),
+            ];
+            $now = new DateTime('now', new DateTimeZone('Asia/Kolkata'));
+            $db_class->prepareAndExecute("UPDATE admin SET users_last_login_date = ?, users_last_login_time = ? WHERE admin_id = ?", [$now->format('Y/m/d'), $now->format('H:i:s'), (int) $row['admin_id']]);
+            header('Location: admin_panel/userwelcome.php');
+            exit();
+          }
         }
-        ff_record_login_failure('staff_unified', $usernameVal);
-        $err = $genericErr;
+        if (!$need2fa) {
+          ff_record_login_failure('staff_unified', $usernameVal);
+          $err = $genericErr;
+        }
       } elseif (count($partnerHits) === 1) {
         $row = $partnerHits[0];
         if (($row['active_sts'] ?? '') === 'Y' && DatabaseClass::verifyPassword($rawPw, (string) $row['login_password'])) {
@@ -263,6 +307,18 @@ $apkSizeMb = $apkExists ? number_format(filesize($apkAbs) / (1024 * 1024), 1) . 
         <div class="ff-state ff-state-danger" style="margin-bottom:14px;"><?= htmlspecialchars($err) ?></div>
       <?php endif; ?>
 
+      <?php if ($need2fa): ?>
+      <form method="post" action="index.php" autocomplete="off">
+        <?= ff_csrf_field() ?>
+        <input type="hidden" name="totp_step" value="1">
+        <div class="ff-field">
+          <label for="ffTotpCode">6-Digit Authenticator Code (2FA)</label>
+          <input id="ffTotpCode" type="text" name="totp_code" maxlength="6" class="ff-input" style="padding-right:12px; text-align:center; letter-spacing:4px; font-weight:700;" required autofocus placeholder="000000">
+        </div>
+        <button type="submit" class="ff-btn ff-btn-brand ff-btn-block"
+          style="min-height:46px; font-weight:700; font-size:15px;">Verify &amp; Sign In</button>
+      </form>
+      <?php else: ?>
       <form method="post" action="index.php" autocomplete="off">
         <?= ff_csrf_field() ?>
         <div class="ff-field">
@@ -288,6 +344,7 @@ $apkSizeMb = $apkExists ? number_format(filesize($apkAbs) / (1024 * 1024), 1) . 
         <button type="submit" class="ff-btn ff-btn-brand ff-btn-block"
           style="min-height:46px; font-weight:700; font-size:15px;">Sign In</button>
       </form>
+      <?php endif; ?>
 
       <div
         style="margin-top:18px; padding-top:14px; border-top:1px solid var(--ff-border); font-size:12px; color:var(--ff-muted); text-align:center;">

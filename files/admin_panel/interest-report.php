@@ -27,7 +27,7 @@ foreach ($branches as $b) {
         [$bid, $fdSql, $tdSql]
     );
     $disbursed = (float)($dRow['total'] ?? 0);
-    $projectedInterest = round($disbursed * ($flatRate / 100), 2);
+    $projectedInterest = round($disbursed * (LoanCalculator::calculateScheduledInterest() / LoanCalculator::DEFAULT_UNIT_AMOUNT), 2);
     $collected = (float)($cRow['total'] ?? 0);
     $fines = (float)($cRow['fines'] ?? 0);
     $principalReturned = 2250.0 * (int)($cRow['cnt'] ?? 0);

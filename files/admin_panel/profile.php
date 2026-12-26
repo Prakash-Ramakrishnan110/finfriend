@@ -1,10 +1,13 @@
 <?php
 include("admin-session-header.php");
+require_once("../library/totp_helper.php");
 
 $profileMsg = '';
 $profileErr = '';
 $pwdMsg = '';
 $pwdErr = '';
+$secMsg = '';
+$secErr = '';
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $action = (string)($_POST['action'] ?? '');
@@ -45,11 +48,52 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $_SESSION['ff_session_version'] = (int)($_SESSION['ff_session_version'] ?? 1) + 1;
             $pwdMsg = "Password updated successfully.";
         }
+    } elseif ($action === 'update_username' && $isSuperAdmin) {
+        $newUn = trim((string)($_POST['new_username'] ?? ''));
+        $currPw = (string)($_POST['curr_pwd_un'] ?? '');
+        $row = $db_class->fetchOnePrepared("SELECT users_login_username, users_login_password FROM admin WHERE admin_id = ? LIMIT 1", [$uid]);
+        if (!$row || !DatabaseClass::verifyPassword($currPw, (string)$row['users_login_password'])) {
+            $secErr = "Current password is incorrect.";
+        } elseif (!preg_match('/^[a-zA-Z0-9_.-]{4,40}$/', $newUn)) {
+            $secErr = "Username must be 4-40 characters (letters, digits, _, ., -).";
+        } elseif (strcasecmp($newUn, (string)$row['users_login_username']) !== 0 && ff_is_staff_username_taken($db_class, $newUn)) {
+            $secErr = "That username is already used by another staff account.";
+        } else {
+            $db_class->prepareAndExecute(
+                "UPDATE admin SET users_login_username = ?, session_version = session_version + 1 WHERE admin_id = ?",
+                [$newUn, $uid]
+            );
+            $_SESSION['ff_session_version'] = (int)($_SESSION['ff_session_version'] ?? 1) + 1;
+            $secMsg = "Super Admin username updated to " . $newUn . ".";
+        }
+    } elseif ($action === 'generate_totp' && $isSuperAdmin) {
+        $newSecret = ff_totp_generate_secret();
+        $db_class->prepareAndExecute("UPDATE admin SET totp_secret = ?, totp_enabled = 0 WHERE admin_id = ?", [$newSecret, $uid]);
+        $secMsg = "New Authenticator secret generated. Scan or enter it in your Authenticator app, then enter the 6-digit code below to enable 2FA.";
+    } elseif ($action === 'enable_totp' && $isSuperAdmin) {
+        $code = (string)($_POST['totp_code'] ?? '');
+        $row = $db_class->fetchOnePrepared("SELECT totp_secret FROM admin WHERE admin_id = ? LIMIT 1", [$uid]);
+        $secret = (string)($row['totp_secret'] ?? '');
+        if ($secret === '' || !ff_totp_verify_code($secret, $code)) {
+            $secErr = "Invalid 6-digit Authenticator code. Please try again.";
+        } else {
+            $db_class->prepareAndExecute("UPDATE admin SET totp_enabled = 1 WHERE admin_id = ?", [$uid]);
+            $secMsg = "Two-Factor Authentication (2FA) is now ENABLED for Super Admin.";
+        }
+    } elseif ($action === 'disable_totp' && $isSuperAdmin) {
+        $currPw = (string)($_POST['curr_pwd_2fa'] ?? '');
+        $row = $db_class->fetchOnePrepared("SELECT users_login_password FROM admin WHERE admin_id = ? LIMIT 1", [$uid]);
+        if (!$row || !DatabaseClass::verifyPassword($currPw, (string)$row['users_login_password'])) {
+            $secErr = "Current password is incorrect.";
+        } else {
+            $db_class->prepareAndExecute("UPDATE admin SET totp_enabled = 0, totp_secret = NULL WHERE admin_id = ?", [$uid]);
+            $secMsg = "Two-Factor Authentication (2FA) disabled.";
+        }
     }
 }
 
 $admin = $db_class->fetchOnePrepared(
-    "SELECT admin_id, users_contact_name, users_contact_mobileno, users_email_id, users_address, users_login_username, users_type, users_active_sts, users_created_date
+    "SELECT admin_id, users_contact_name, users_contact_mobileno, users_email_id, users_address, users_login_username, users_type, users_active_sts, users_created_date, totp_secret, totp_enabled
      FROM admin WHERE admin_id = ? LIMIT 1",
     [$uid]
 );
@@ -146,6 +190,71 @@ $admin = $db_class->fetchOnePrepared(
                                     </form>
                                 </div>
                             </div>
+
+                            <?php if ($isSuperAdmin): ?>
+                            <div class="ff-card mt-4">
+                                <div class="ff-card-header">
+                                    <h3 class="ff-card-title">Super Admin High Security (Private Username &amp; 2FA)</h3>
+                                </div>
+                                <?php if ($secMsg !== ''): ?><div class="ff-state ff-state-success mb-3"><?php echo htmlspecialchars($secMsg); ?></div><?php endif; ?>
+                                <?php if ($secErr !== ''): ?><div class="ff-state ff-state-danger mb-3"><?php echo htmlspecialchars($secErr); ?></div><?php endif; ?>
+                                <div class="ff-grid-2">
+                                    <form method="post" action="profile.php">
+                                        <input type="hidden" name="action" value="update_username">
+                                        <div class="form-group mb-2">
+                                            <label class="form-label fw-semibold">Private Super Admin Username</label>
+                                            <input type="text" name="new_username" class="form-control" value="<?php echo htmlspecialchars((string)($admin['users_login_username'] ?? '')); ?>" required>
+                                        </div>
+                                        <div class="form-group mb-3">
+                                            <label class="form-label fw-semibold">Current Password *</label>
+                                            <input type="password" name="curr_pwd_un" class="form-control" required>
+                                        </div>
+                                        <button type="submit" class="ff-btn ff-btn-primary">Update Username</button>
+                                    </form>
+
+                                    <div>
+                                        <?php
+                                            $tEnabled = (int)($admin['totp_enabled'] ?? 0) === 1;
+                                            $tSecret = (string)($admin['totp_secret'] ?? '');
+                                            $tUri = $tSecret !== '' ? ff_totp_provisioning_uri('Devasena', (string)($admin['users_login_username'] ?? 'superadmin'), $tSecret) : '';
+                                        ?>
+                                        <div style="margin-bottom:10px; font-weight:600;">
+                                            Authenticator 2FA Status:
+                                            <span class="ff-badge <?= $tEnabled ? 'ff-badge-success' : 'ff-badge-warning' ?>"><?= $tEnabled ? 'Enabled' : 'Not Enabled' ?></span>
+                                        </div>
+                                        <?php if (!$tEnabled): ?>
+                                            <form method="post" action="profile.php" style="margin-bottom:12px;">
+                                                <input type="hidden" name="action" value="generate_totp">
+                                                <button type="submit" class="ff-btn ff-btn-outline">Generate 2FA Secret</button>
+                                            </form>
+                                            <?php if ($tSecret !== ''): ?>
+                                                <div style="background:var(--ff-bg); padding:10px; border-radius:8px; margin-bottom:10px; font-size:12px;">
+                                                    <div><strong>Manual Secret Key:</strong> <code><?= htmlspecialchars($tSecret) ?></code></div>
+                                                    <div style="margin-top:4px; word-break:break-all;"><strong>OTPAuth URI:</strong> <code><?= htmlspecialchars($tUri) ?></code></div>
+                                                </div>
+                                                <form method="post" action="profile.php">
+                                                    <input type="hidden" name="action" value="enable_totp">
+                                                    <div class="form-group mb-2">
+                                                        <label class="form-label fw-semibold">Enter 6-Digit Code from Authenticator App</label>
+                                                        <input type="text" name="totp_code" maxlength="6" class="form-control" placeholder="123456" required>
+                                                    </div>
+                                                    <button type="submit" class="ff-btn ff-btn-success">Verify &amp; Enable 2FA</button>
+                                                </form>
+                                            <?php endif; ?>
+                                        <?php else: ?>
+                                            <form method="post" action="profile.php">
+                                                <input type="hidden" name="action" value="disable_totp">
+                                                <div class="form-group mb-2">
+                                                    <label class="form-label fw-semibold">Current Password to Disable 2FA</label>
+                                                    <input type="password" name="curr_pwd_2fa" class="form-control" required>
+                                                </div>
+                                                <button type="submit" class="ff-btn ff-btn-outline" style="color:var(--ff-danger);">Disable 2FA</button>
+                                            </form>
+                                        <?php endif; ?>
+                                    </div>
+                                </div>
+                            </div>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </div>
