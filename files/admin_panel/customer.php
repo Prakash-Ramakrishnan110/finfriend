@@ -1,5 +1,6 @@
 <?php
 include("admin-session-header.php");
+require_once("../library/security_helper.php");
 
 $db_class->prepareAndExecute(
     "CREATE TABLE IF NOT EXISTS account_requests (
@@ -18,62 +19,102 @@ $db_class->prepareAndExecute(
     )"
 );
 
+$branchAgents = $db_class->fetchAllPrepared(
+    "SELECT agent_id, name, branch_id FROM agent WHERE active_sts = 'Y'" . ($isSuperAdmin ? "" : " AND branch_id = ?") . " ORDER BY name ASC",
+    $isSuperAdmin ? [] : [$admin_branch_id]
+);
+
 $reqNotice = '';
 $reqErr = '';
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['req_id'], $_POST['req_action'])) {
-    $reqId = (int)$_POST['req_id'];
-    $reqAction = (string)$_POST['req_action'];
-    $reqRow = $db_class->fetchOnePrepared("SELECT * FROM account_requests WHERE id = ? AND status = 'pending' LIMIT 1", [$reqId]);
-    if ($reqRow !== null) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reassign_cid'], $_POST['new_agent_id'])) {
+    if (!ff_verify_csrf()) {
+        $reqErr = 'Invalid or expired form token. Please refresh and try again.';
+    } else {
+        $rCid = (int)$_POST['reassign_cid'];
+        $newAgentId = (int)$_POST['new_agent_id'];
+        $custRow = $db_class->fetchOnePrepared("SELECT customer_id, branch_id FROM customer WHERE customer_id = ? AND deleted_at IS NULL LIMIT 1", [$rCid]);
+        if ($custRow === null || (!$isSuperAdmin && (int)$custRow['branch_id'] !== $admin_branch_id)) {
+            ff_deny_access($db_class, $utype, (int)$uid, 'Cannot reassign customer outside your branch.', 'customer', $rCid);
+        }
+        $agRow = $db_class->fetchOnePrepared(
+            "SELECT agent_id, name, branch_id FROM agent WHERE agent_id = ? AND active_sts = 'Y' LIMIT 1",
+            [$newAgentId]
+        );
+        if ($agRow === null || (!$isSuperAdmin && (int)$agRow['branch_id'] !== $admin_branch_id)) {
+            $reqErr = 'Selected agent is invalid or outside your branch.';
+        } else {
+            $db_class->prepareAndExecute("UPDATE customer SET agent_id = ? WHERE customer_id = ?", [$newAgentId, $rCid]);
+            ff_audit_log($db_class, $utype, (int)$uid, 'customer_agent_reassigned', 'customer', $rCid, ['agent_id' => $newAgentId]);
+            $reqNotice = "Customer #$rCid assigned to Agent " . htmlspecialchars((string)$agRow['name']) . ".";
+        }
+    }
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['req_id'], $_POST['req_action'])) {
+    if (!ff_verify_csrf()) {
+        $reqErr = 'Invalid or expired form token. Please refresh and try again.';
+    } else {
+        $reqId = (int)$_POST['req_id'];
+        $reqAction = (string)$_POST['req_action'];
+        $reqRow = $db_class->fetchOnePrepared("SELECT * FROM account_requests WHERE id = ? AND status = 'pending' LIMIT 1", [$reqId]);
+        if ($reqRow !== null) {
             if ($reqAction === 'reject') {
-            $db_class->prepareAndExecute("UPDATE account_requests SET status = 'rejected' WHERE id = ?", [$reqId]);
-            ff_audit_log($db_class, $utype, $uid, 'account_request_rejected', 'account_requests', $reqId, []);
-            $reqNotice = "Account request #REQ-{$reqId} marked as rejected.";
-        } elseif ($reqAction === 'approve') {
-            $mob = (string)$reqRow['mobileno'];
-            $dup = $db_class->fetchOnePrepared("SELECT customer_id FROM customer WHERE mobileno = ? AND deleted_at IS NULL LIMIT 1", [$mob]);
-            if ($dup !== null) {
-                $reqErr = "Customer with mobile {$mob} already exists.";
-            } else {
-                $tz = new DateTimeZone('Asia/Kolkata');
-                $now = new DateTime('now', $tz);
-                $tempPwd = bin2hex(random_bytes(6));
-                $pwdHash = DatabaseClass::hashPassword($tempPwd);
-                $agentRow = $db_class->fetchOnePrepared("SELECT agent_id FROM agent WHERE branch_id = ? AND active_sts = 'Y' ORDER BY agent_id ASC LIMIT 1", [$admin_branch_id]);
-                $agentId = $agentRow ? (int)$agentRow['agent_id'] : 1;
+                $db_class->prepareAndExecute("UPDATE account_requests SET status = 'rejected' WHERE id = ?", [$reqId]);
+                ff_audit_log($db_class, $utype, $uid, 'account_request_rejected', 'account_requests', $reqId, []);
+                $reqNotice = "Account request #REQ-{$reqId} marked as rejected.";
+            } elseif ($reqAction === 'approve') {
+                $mob = (string)$reqRow['mobileno'];
+                $dup = $db_class->fetchOnePrepared("SELECT customer_id FROM customer WHERE mobileno = ? AND deleted_at IS NULL LIMIT 1", [$mob]);
+                $selectedAgentId = (int)($_POST['agent_id'] ?? 0);
+                $agentRow = $selectedAgentId > 0
+                    ? $db_class->fetchOnePrepared(
+                        "SELECT agent_id, branch_id FROM agent WHERE agent_id = ? AND active_sts = 'Y'" . ($isSuperAdmin ? "" : " AND branch_id = ?") . " LIMIT 1",
+                        $isSuperAdmin ? [$selectedAgentId] : [$selectedAgentId, $admin_branch_id]
+                    )
+                    : null;
+                if ($dup !== null) {
+                    $reqErr = "Customer with mobile {$mob} already exists.";
+                } elseif ($agentRow === null) {
+                    $reqErr = "Please select a valid active Agent in your branch before approving.";
+                } else {
+                    $tz = new DateTimeZone('Asia/Kolkata');
+                    $now = new DateTime('now', $tz);
+                    $tempPwd = bin2hex(random_bytes(6));
+                    $pwdHash = DatabaseClass::hashPassword($tempPwd);
+                    $agentId = (int)$agentRow['agent_id'];
+                    $targetBranchId = (int)$agentRow['branch_id'];
 
-                $db_class->prepareAndExecute(
-                    "INSERT INTO customer (company_id, company_name, name, mobileno, whatsapp_no, email_id, address, pincode, dob, password, must_change_password, original_password, profile_photo, bank_name, bank_ac_no, bank_ifsc_code, upi_id, bank_proof, bank_verification_status, pan_card_no, pan_proof, pan_verification_status, aadhar_card_no, aadhar_card_proof, aadhar_card_verification_status, latitude, longitude, active_sts, performance_color, created_date, created_time, created_by, created_by_id, edited_date, edited_time, edited_by, edited_by_id, last_login_date, last_login_time, agent_id, otp, work, nominee, cibil_score, alternative_mn, nominee_aadhar_image, current_address, current_pincode, prime, branch_id, google_map_link)
-                     VALUES (1, 'Devasena', ?, ?, ?, ?, ?, ?, '', ?, 1, '', '', '', '', '', '', '', 'N', ?, '', 'N', ?, '', 'N', '', '', 'Y', '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, '', 0, '', '', '', '', 'N', ?, '')",
-                    [
-                        (string)$reqRow['name'],
-                        $mob,
-                        (string)$reqRow['whatsapp_no'],
-                        (string)$reqRow['email_id'],
-                        (string)$reqRow['address'],
-                        (string)$reqRow['pincode'],
-                        $pwdHash,
-                        (string)$reqRow['pan_no'],
-                        (string)$reqRow['aadhar_no'],
-                        $now->format('Y-m-d'),
-                        $now->format('H:i:s'),
-                        $utype,
-                        $uid,
-                        $now->format('Y-m-d'),
-                        $now->format('H:i:s'),
-                        $utype,
-                        $uid,
-                        $now->format('Y-m-d'),
-                        $now->format('H:i:s'),
-                        $agentId,
-                        (string)$reqRow['work'],
-                        $admin_branch_id,
-                    ]
-                );
-                $newCid = (int)$db_class->getPdo()->lastInsertId();
-                $db_class->prepareAndExecute("UPDATE account_requests SET status = 'approved' WHERE id = ?", [$reqId]);
-                ff_audit_log($db_class, $utype, $uid, 'account_request_approved', 'customer', $newCid, ['req_id' => $reqId, 'must_change_password' => 1]);
-                $reqNotice = "Customer account created for " . htmlspecialchars((string)$reqRow['name']) . " (Mobile: " . htmlspecialchars($mob) . "). Temporary random password set; customer must set their password via OTP on first login.";
+                    $db_class->prepareAndExecute(
+                        "INSERT INTO customer (company_id, company_name, name, mobileno, whatsapp_no, email_id, address, pincode, dob, password, must_change_password, original_password, profile_photo, bank_name, bank_ac_no, bank_ifsc_code, upi_id, bank_proof, bank_verification_status, pan_card_no, pan_proof, pan_verification_status, aadhar_card_no, aadhar_card_proof, aadhar_card_verification_status, latitude, longitude, active_sts, performance_color, created_date, created_time, created_by, created_by_id, edited_date, edited_time, edited_by, edited_by_id, last_login_date, last_login_time, agent_id, otp, work, nominee, cibil_score, alternative_mn, nominee_aadhar_image, current_address, current_pincode, prime, branch_id, google_map_link)
+                         VALUES (1, 'Devasena', ?, ?, ?, ?, ?, ?, '', ?, 1, '', '', '', '', '', '', '', 'N', ?, '', 'N', ?, '', 'N', '', '', 'Y', '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, '', 0, '', '', '', '', 'N', ?, '')",
+                        [
+                            (string)$reqRow['name'],
+                            $mob,
+                            (string)$reqRow['whatsapp_no'],
+                            (string)$reqRow['email_id'],
+                            (string)$reqRow['address'],
+                            (string)$reqRow['pincode'],
+                            $pwdHash,
+                            (string)$reqRow['pan_no'],
+                            (string)$reqRow['aadhar_no'],
+                            $now->format('Y-m-d'),
+                            $now->format('H:i:s'),
+                            $utype,
+                            $uid,
+                            $now->format('Y-m-d'),
+                            $now->format('H:i:s'),
+                            $utype,
+                            $uid,
+                            $now->format('Y-m-d'),
+                            $now->format('H:i:s'),
+                            $agentId,
+                            (string)$reqRow['work'],
+                            $targetBranchId,
+                        ]
+                    );
+                    $newCid = (int)$db_class->getPdo()->lastInsertId();
+                    $db_class->prepareAndExecute("UPDATE account_requests SET status = 'approved' WHERE id = ?", [$reqId]);
+                    ff_audit_log($db_class, $utype, $uid, 'account_request_approved', 'customer', $newCid, ['req_id' => $reqId, 'agent_id' => $agentId, 'branch_id' => $targetBranchId, 'must_change_password' => 1]);
+                    $reqNotice = "Customer account created for " . htmlspecialchars((string)$reqRow['name']) . " (Mobile: " . htmlspecialchars($mob) . ") and assigned to Agent #$agentId. Customer must set their password via OTP on first login.";
+                }
             }
         }
     }
@@ -86,7 +127,7 @@ $kycFilter = (string)($_GET['kyc'] ?? 'all');
 
 $sql = "SELECT c.customer_id, c.name, c.mobileno, c.aadhar_card_no, c.performance_color,
                c.aadhar_card_verification_status, c.pan_verification_status, c.bank_verification_status,
-               c.active_sts, a.name AS agent_name
+               c.active_sts, c.agent_id, a.name AS agent_name
         FROM customer c
         LEFT JOIN agent a ON a.agent_id = c.agent_id
         WHERE " . ($isSuperAdmin ? "1=1" : "c.branch_id = ?") . " AND c.deleted_at IS NULL";
@@ -166,13 +207,21 @@ function ff_mask_aadhaar(string $aadhaar): string
                       <td data-label="PAN"><?= !empty($ar['pan_no']) ? htmlspecialchars((string)$ar['pan_no']) : '<span style="color:var(--ff-muted);">-</span>' ?></td>
                       <td data-label="Address"><?= htmlspecialchars((string)$ar['address']) ?> (<?= htmlspecialchars((string)$ar['pincode']) ?>)</td>
                       <td data-label="Actions">
-                        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                          <form method="post" action="" style="display:inline;">
+                        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                          <form method="post" action="" style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                            <?= ff_csrf_field() ?>
                             <input type="hidden" name="req_id" value="<?= (int)$ar['id'] ?>">
                             <input type="hidden" name="req_action" value="approve">
+                            <select name="agent_id" class="form-select" style="width:auto; min-width:140px; min-height:32px; font-size:12px;" required>
+                              <option value="">-- Assign Agent --</option>
+                              <?php foreach ($branchAgents as $ag): ?>
+                                <option value="<?= (int)$ag['agent_id'] ?>"><?= htmlspecialchars((string)$ag['name']) ?></option>
+                              <?php endforeach; ?>
+                            </select>
                             <button type="submit" class="ff-btn ff-btn-success" style="min-height:32px; padding:4px 10px; font-size:12px;">Approve &amp; Create</button>
                           </form>
                           <form method="post" action="" style="display:inline;">
+                            <?= ff_csrf_field() ?>
                             <input type="hidden" name="req_id" value="<?= (int)$ar['id'] ?>">
                             <input type="hidden" name="req_action" value="reject">
                             <button type="submit" class="ff-btn ff-btn-outline" style="min-height:32px; padding:4px 10px; font-size:12px; color:var(--ff-danger);">Reject</button>
@@ -237,7 +286,18 @@ function ff_mask_aadhaar(string $aadhaar): string
                     <tr>
                       <td data-label="#"><?= $idx + 1 ?></td>
                       <td data-label="Customer"><strong><?= htmlspecialchars((string)$c['name']) ?></strong></td>
-                      <td data-label="Agent"><?= htmlspecialchars((string)($c['agent_name'] ?? '-')) ?></td>
+                      <td data-label="Agent">
+                        <form method="post" action="" style="display:flex; gap:4px; align-items:center; flex-wrap:wrap;">
+                          <?= ff_csrf_field() ?>
+                          <input type="hidden" name="reassign_cid" value="<?= (int)$c['customer_id'] ?>">
+                          <select name="new_agent_id" class="form-select" style="width:auto; min-width:130px; min-height:30px; font-size:12px;">
+                            <?php foreach ($branchAgents as $ag): ?>
+                              <option value="<?= (int)$ag['agent_id'] ?>" <?= (int)($c['agent_id'] ?? 0) === (int)$ag['agent_id'] ? 'selected' : '' ?>><?= htmlspecialchars((string)$ag['name']) ?></option>
+                            <?php endforeach; ?>
+                          </select>
+                          <button type="submit" class="ff-btn ff-btn-outline" style="min-height:30px; padding:2px 8px; font-size:12px;">Assign</button>
+                        </form>
+                      </td>
                       <td data-label="Mobile"><?= htmlspecialchars((string)$c['mobileno']) ?></td>
                       <td data-label="Aadhaar"><?= htmlspecialchars(ff_mask_aadhaar((string)$c['aadhar_card_no'])) ?></td>
                       <td data-label="KYC Status"><?= $kycBadge ?></td>

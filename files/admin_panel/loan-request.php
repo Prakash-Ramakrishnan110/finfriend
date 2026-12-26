@@ -13,10 +13,10 @@ $requests = $db_class->fetchAllPrepared(
      FROM loan_request lr
      LEFT JOIN customer c ON c.customer_id = lr.customer_id
      LEFT JOIN loan l ON l.loan_id = lr.loan_id
-     WHERE lr.branch_id = ? AND lr.request_status = ? AND lr.deleted_at IS NULL
+     WHERE " . ($isSuperAdmin ? "1=1" : "lr.branch_id = ?") . " AND lr.request_status = ? AND lr.deleted_at IS NULL
      ORDER BY lr.loan_request_id DESC
      LIMIT 100",
-    [$admin_branch_id, $requestType]
+    $isSuperAdmin ? [$requestType] : [$admin_branch_id, $requestType]
 );
 ?>
 <!doctype html>
