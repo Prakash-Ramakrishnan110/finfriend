@@ -35,72 +35,162 @@ function ff_svg_icon(string $name): string
   return '<svg class="ff-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' . $body . '</svg>';
 }
 
-function ff_get_menu_items(string $role): array
+function ff_get_menu_items(string $role, bool $isSuperAdmin = false): array
 {
     return match ($role) {
         'admin' => [
-            ['group' => 'Overview'],
-            ['label' => 'Dashboard',        'href' => 'userwelcome.php',                       'icon' => 'dashboard', 'match' => ['userwelcome.php']],
-            ['group' => 'Lending'],
-            ['label' => 'Customers',        'href' => 'customer.php',                          'icon' => 'users',     'match' => ['customer.php', 'add-customer.php', 'view-customer.php', 'edit-customer.php', 'search-customer.php', 'search-customer2.php', 'customer-prime-np.php', 'customer-verify.php']],
-            ['label' => 'Loans',            'href' => 'loan-request.php?request_type=Requested','icon' => 'loan',      'match' => ['loan-request.php', 'loan-request2.php', 'loan-request-date.php', 'loan-details.php']],
-            ['label' => 'Collections',      'href' => 'agent-collection.php',                  'icon' => 'collect',   'match' => ['agent-collection.php', 'agent-collection2.php', 'agent-past-collection.php']],
-            ['label' => 'Cash Handover',    'href' => 'cash-handover.php',                     'icon' => 'funds',     'match' => ['cash-handover.php']],
-            ['label' => 'Fine Requests',    'href' => 'fine-request.php?request_type=Requested','icon' => 'fine',     'match' => ['fine-request.php', 'fine-request2.php']],
-            ['group' => 'Team & Capital'],
-            ['label' => 'Funds & Deposits', 'href' => 'deposit.php',                           'icon' => 'funds',     'match' => ['deposit.php', 'add-deposit.php']],
-            ['label' => 'Agents',           'href' => 'agent.php',                             'icon' => 'users',     'match' => ['agent.php', 'add-agent.php']],
-            ['label' => 'Districts',        'href' => 'districts.php',                         'icon' => 'branch',    'match' => ['districts.php']],
-            ['label' => 'Branches',         'href' => 'branch.php',                            'icon' => 'branch',    'match' => ['branch.php']],
-            ['label' => 'Partners',         'href' => 'partner.php',                           'icon' => 'funds',     'match' => ['partner.php', 'add-partner.php']],
-            ['label' => 'Admins',           'href' => 'admin.php',                             'icon' => 'branch',    'match' => ['admin.php', 'add-admin.php']],
-            ['group' => 'Operations & System'],
-            ['label' => 'Master Reports',   'href' => 'reports.php',                           'icon' => 'report',    'match' => ['reports.php']],
-            ['label' => 'Reports',          'href' => 'cash-in-out.php',                       'icon' => 'report',    'match' => ['cash-in-out.php', 'interest-report.php', 'outstanding-amount.php', 'outstanding-amount0.php']],
-            ['label' => 'Messages',         'href' => 'messages.php',                          'icon' => 'msg',       'match' => ['messages.php']],
-            ['label' => 'Support',          'href' => 'support.php',                           'icon' => 'support',   'match' => ['support.php']],
-            ['label' => 'Audit Log',        'href' => 'audit-log.php',                         'icon' => 'settings',  'match' => ['audit-log.php']],
-            ['label' => 'Account',          'href' => 'profile.php',                           'icon' => 'user',      'match' => ['profile.php']],
+            ['label' => 'Dashboard',   'href' => 'userwelcome.php',                        'icon' => 'dashboard', 'match' => ['userwelcome.php']],
+            ['label' => 'Customers',   'href' => 'customer.php',                           'icon' => 'users',     'match' => ['customer.php', 'add-customer.php', 'view-customer.php', 'edit-customer.php', 'customer-prime-np.php', 'customer-verify.php']],
+            ['label' => 'Loans',       'href' => 'loan-request.php?request_type=Requested','icon' => 'loan',      'match' => ['loan-request.php', 'loan-request2.php', 'loan-request-date.php', 'loan-details.php', 'fine-request.php', 'fine-request2.php']],
+            ['label' => 'Collections', 'href' => 'agent-collection.php',                   'icon' => 'collect',   'match' => ['agent-collection.php', 'agent-collection2.php', 'agent-collection3.php', 'agent-past-collection.php', 'cash-handover.php']],
+            ['label' => 'Finance',     'href' => 'deposit.php',                            'icon' => 'funds',     'match' => ['deposit.php', 'add-deposit.php']],
+            ['label' => 'People',      'href' => 'agent.php',                              'icon' => 'users',     'match' => $isSuperAdmin ? ['agent.php', 'add-agent.php', 'partner.php', 'add-partner.php', 'admin.php', 'add-admin.php'] : ['agent.php', 'add-agent.php']],
+            ['label' => 'Reports',     'href' => $isSuperAdmin ? 'reports.php' : 'cash-in-out.php', 'icon' => 'report', 'match' => $isSuperAdmin ? ['reports.php', 'cash-in-out.php', 'interest-report.php', 'outstanding-amount.php', 'outstanding-amount0.php'] : ['cash-in-out.php', 'interest-report.php', 'outstanding-amount.php', 'outstanding-amount0.php']],
+            ['label' => 'Support',     'href' => 'support.php',                            'icon' => 'support',   'match' => ['support.php']],
+            ['label' => 'Settings',    'href' => $isSuperAdmin ? 'districts.php' : 'messages.php', 'icon' => 'settings', 'match' => $isSuperAdmin ? ['districts.php', 'branch.php', 'messages.php', 'audit-log.php', 'profile.php'] : ['messages.php', 'profile.php']],
         ],
         'partner' => [
-            ['label' => 'Dashboard',     'href' => 'userwelcome.php',  'icon' => 'dashboard', 'match' => ['userwelcome.php']],
-            ['label' => 'Deposits',      'href' => 'deposit.php',      'icon' => 'funds',     'match' => ['deposit.php', 'add-deposit.php']],
-            ['label' => 'My Districts',  'href' => 'branch.php',       'icon' => 'branch',    'match' => ['branch.php']],
-            ['label' => 'Loans',         'href' => 'loan-request.php', 'icon' => 'loan',      'match' => ['loan-request.php', 'loan-details.php', 'outstanding-amount.php']],
-            ['label' => 'Reports',       'href' => 'daily-report.php', 'icon' => 'report',    'match' => ['daily-report.php', 'daily-report2.php', 'agent-report.php', 'client-report.php']],
-            ['label' => 'Support',       'href' => 'support.php',      'icon' => 'support',   'match' => ['support.php']],
-            ['label' => 'Account',       'href' => 'profile.php',      'icon' => 'user',      'match' => ['profile.php', 'change-password.php']],
+            ['label' => 'Dashboard',   'href' => 'userwelcome.php',  'icon' => 'dashboard', 'match' => ['userwelcome.php']],
+            ['label' => 'My Branches', 'href' => 'branch.php',       'icon' => 'branch',    'match' => ['branch.php', 'add-branch.php', 'edit-branch.php']],
+            ['label' => 'Deposits',    'href' => 'deposit.php',      'icon' => 'funds',     'match' => ['deposit.php', 'add-deposit.php']],
+            ['label' => 'Loans',       'href' => 'loan-request.php', 'icon' => 'loan',      'match' => ['loan-request.php', 'loan-request2.php', 'loan-details.php']],
+            ['label' => 'Reports',     'href' => 'daily-report.php', 'icon' => 'report',    'match' => ['daily-report.php', 'daily-report2.php', 'agent-report.php', 'client-report.php', 'outstanding-amount.php', 'outstanding-amount0.php']],
+            ['label' => 'Support',     'href' => 'support.php',      'icon' => 'support',   'match' => ['support.php']],
+            ['label' => 'Account',     'href' => 'profile.php',      'icon' => 'user',      'match' => ['profile.php', 'change-password.php']],
         ],
         'agent' => [
-            ['label' => 'Dashboard',     'href' => 'userwelcome.php',     'icon' => 'home',    'match' => ['userwelcome.php']],
-            ['label' => 'Customers',     'href' => 'customer.php',        'icon' => 'users',   'match' => ['customer.php', 'add-customer.php', 'view-customer.php', 'search-customer2.php']],
-            ['label' => 'Loans',         'href' => 'loan.php',            'icon' => 'loan',    'match' => ['loan.php', 'request-loan.php', 'view-loan.php']],
-            ['label' => 'Collections',   'href' => 'collection.php',      'icon' => 'collect', 'match' => ['collection.php', 'daily-collection.php']],
-            ['label' => 'Past Collect',  'href' => 'past-collection.php', 'icon' => 'funds',   'match' => ['past-collection.php']],
-            ['label' => 'Fine Requests', 'href' => 'fine-request.php',    'icon' => 'fine',    'match' => ['fine-request.php']],
-            ['label' => 'Cash Handover', 'href' => 'cash-handover.php',   'icon' => 'funds',   'match' => ['cash-handover.php']],
-            ['label' => 'Support',       'href' => 'support.php',         'icon' => 'support', 'match' => ['support.php']],
-            ['label' => 'Account',       'href' => 'agent-profile.php',   'icon' => 'user',    'match' => ['agent-profile.php', 'change-password.php']],
+            ['label' => 'Dashboard',     'href' => 'userwelcome.php',   'icon' => 'home',    'match' => ['userwelcome.php']],
+            ['label' => 'Customers',     'href' => 'customer.php',      'icon' => 'users',   'match' => ['customer.php', 'add-customer.php', 'view-customer.php']],
+            ['label' => 'Loans',         'href' => 'loan.php',          'icon' => 'loan',    'match' => ['loan.php', 'request-loan.php', 'view-loan.php']],
+            ['label' => 'Collections',   'href' => 'collection.php',    'icon' => 'collect', 'match' => ['collection.php', 'past-collection.php']],
+            ['label' => 'Fine Requests', 'href' => 'fine-request.php',  'icon' => 'fine',    'match' => ['fine-request.php']],
+            ['label' => 'Cash Handover', 'href' => 'cash-handover.php', 'icon' => 'funds',   'match' => ['cash-handover.php']],
+            ['label' => 'Support',       'href' => 'support.php',       'icon' => 'support', 'match' => ['support.php']],
+            ['label' => 'Account',       'href' => 'agent-profile.php', 'icon' => 'user',    'match' => ['agent-profile.php', 'change-password.php']],
         ],
         default => [
-            ['label' => 'Home',      'href' => 'index.php',        'icon' => 'home',    'match' => ['index.php']],
-            ['label' => 'My Loan',   'href' => 'apply-loan.php',   'icon' => 'loan',    'match' => ['apply-loan.php', 'apply-loan2.php']],
-            ['label' => 'Payments',  'href' => 'pay.php',          'icon' => 'collect', 'match' => ['pay.php']],
-            ['label' => 'Documents', 'href' => 'my-profile.php',   'icon' => 'docs',    'match' => ['my-profile.php', 'add-customer.php']],
+            ['label' => 'Home',     'href' => 'index.php',      'icon' => 'home',    'match' => ['index.php']],
+            ['label' => 'Loan',     'href' => 'apply-loan.php', 'icon' => 'loan',    'match' => ['apply-loan.php', 'apply-loan2.php']],
+            ['label' => 'Pay',      'href' => 'pay.php',        'icon' => 'collect', 'match' => ['pay.php']],
+            ['label' => 'Receipts', 'href' => 'my-profile.php', 'icon' => 'docs',    'match' => ['my-profile.php', 'add-customer.php']],
         ],
     };
+}
+
+function ff_get_section_tabs(string $role, bool $isSuperAdmin, string $current): array
+{
+    if ($role === 'admin') {
+        $reqType = (string)($_GET['request_type'] ?? '');
+        $groups = [
+            [
+                'match' => ['loan-request.php', 'loan-request2.php', 'loan-request-date.php', 'loan-details.php', 'fine-request.php', 'fine-request2.php'],
+                'tabs' => [
+                    ['label' => 'Requests',      'href' => 'loan-request.php?request_type=Requested', 'active' => $current === 'loan-request.php' && $reqType !== 'Approved'],
+                    ['label' => 'Active Loans',  'href' => 'loan-request.php?request_type=Approved',  'active' => $current === 'loan-request.php' && $reqType === 'Approved'],
+                    ['label' => 'Fine Requests', 'href' => 'fine-request.php?request_type=Requested', 'active' => in_array($current, ['fine-request.php', 'fine-request2.php'], true)],
+                ],
+            ],
+            [
+                'match' => ['agent-collection.php', 'agent-collection2.php', 'agent-collection3.php', 'agent-past-collection.php', 'cash-handover.php'],
+                'tabs' => [
+                    ['label' => 'Agent Collections', 'href' => 'agent-collection.php',      'active' => in_array($current, ['agent-collection.php', 'agent-collection2.php', 'agent-collection3.php'], true)],
+                    ['label' => 'Past Collections',  'href' => 'agent-past-collection.php', 'active' => $current === 'agent-past-collection.php'],
+                    ['label' => 'Cash Handover',     'href' => 'cash-handover.php',         'active' => $current === 'cash-handover.php'],
+                ],
+            ],
+            [
+                'match' => $isSuperAdmin ? ['agent.php', 'add-agent.php', 'partner.php', 'add-partner.php', 'admin.php', 'add-admin.php'] : ['agent.php', 'add-agent.php'],
+                'tabs' => $isSuperAdmin ? [
+                    ['label' => 'Agents',   'href' => 'agent.php',   'active' => in_array($current, ['agent.php', 'add-agent.php'], true)],
+                    ['label' => 'Partners', 'href' => 'partner.php', 'active' => in_array($current, ['partner.php', 'add-partner.php'], true)],
+                    ['label' => 'Admins',   'href' => 'admin.php',   'active' => in_array($current, ['admin.php', 'add-admin.php'], true)],
+                ] : [
+                    ['label' => 'Agents',   'href' => 'agent.php',   'active' => in_array($current, ['agent.php', 'add-agent.php'], true)],
+                ],
+            ],
+            [
+                'match' => $isSuperAdmin ? ['reports.php', 'cash-in-out.php', 'interest-report.php', 'outstanding-amount.php', 'outstanding-amount0.php'] : ['cash-in-out.php', 'interest-report.php', 'outstanding-amount.php', 'outstanding-amount0.php'],
+                'tabs' => array_values(array_filter([
+                    $isSuperAdmin ? ['label' => 'Master Reports', 'href' => 'reports.php', 'active' => $current === 'reports.php'] : null,
+                    ['label' => 'Cash In/Out', 'href' => 'cash-in-out.php',        'active' => $current === 'cash-in-out.php'],
+                    ['label' => 'Interest',    'href' => 'interest-report.php',    'active' => $current === 'interest-report.php'],
+                    ['label' => 'Outstanding', 'href' => 'outstanding-amount.php', 'active' => in_array($current, ['outstanding-amount.php', 'outstanding-amount0.php'], true)],
+                ])),
+            ],
+            [
+                'match' => $isSuperAdmin ? ['districts.php', 'branch.php', 'messages.php', 'audit-log.php', 'profile.php'] : ['messages.php', 'profile.php'],
+                'tabs' => $isSuperAdmin ? [
+                    ['label' => 'Districts', 'href' => 'districts.php', 'active' => $current === 'districts.php'],
+                    ['label' => 'Branches',  'href' => 'branch.php',    'active' => $current === 'branch.php'],
+                    ['label' => 'Messages',  'href' => 'messages.php',  'active' => $current === 'messages.php'],
+                    ['label' => 'Audit Log', 'href' => 'audit-log.php', 'active' => $current === 'audit-log.php'],
+                    ['label' => 'Profile',   'href' => 'profile.php',   'active' => $current === 'profile.php'],
+                ] : [
+                    ['label' => 'Messages',  'href' => 'messages.php',  'active' => $current === 'messages.php'],
+                    ['label' => 'Profile',   'href' => 'profile.php',   'active' => $current === 'profile.php'],
+                ],
+            ],
+        ];
+    } elseif ($role === 'partner') {
+        $groups = [
+            [
+                'match' => ['daily-report.php', 'daily-report2.php', 'agent-report.php', 'client-report.php', 'outstanding-amount.php', 'outstanding-amount0.php'],
+                'tabs' => [
+                    ['label' => 'Daily',       'href' => 'daily-report.php',       'active' => in_array($current, ['daily-report.php', 'daily-report2.php'], true)],
+                    ['label' => 'Agent',       'href' => 'agent-report.php',       'active' => $current === 'agent-report.php'],
+                    ['label' => 'Client',      'href' => 'client-report.php',      'active' => $current === 'client-report.php'],
+                    ['label' => 'Outstanding', 'href' => 'outstanding-amount.php', 'active' => in_array($current, ['outstanding-amount.php', 'outstanding-amount0.php'], true)],
+                ],
+            ],
+        ];
+    } elseif ($role === 'agent') {
+        $groups = [
+            [
+                'match' => ['collection.php', 'past-collection.php'],
+                'tabs' => [
+                    ['label' => 'Today / Due',      'href' => 'collection.php',      'active' => $current === 'collection.php'],
+                    ['label' => 'Past Collections', 'href' => 'past-collection.php', 'active' => $current === 'past-collection.php'],
+                ],
+            ],
+        ];
+    } else {
+        $groups = [];
+    }
+
+    foreach ($groups as $g) {
+        if (in_array($current, $g['match'], true)) {
+            return $g['tabs'];
+        }
+    }
+    return [];
+}
+
+function ff_render_section_tabs(string $role, bool $isSuperAdmin = false): void
+{
+    $current = basename($_SERVER['PHP_SELF'] ?? '');
+    $tabs = ff_get_section_tabs($role, $isSuperAdmin, $current);
+    if (empty($tabs)) {
+        return;
+    }
+    echo '<div class="ff-section-tabs-wrap"><div class="ff-section-tabs">';
+    foreach ($tabs as $t) {
+        $cls = !empty($t['active']) ? ' active' : '';
+        echo '<a class="ff-section-tab' . $cls . '" href="' . htmlspecialchars($t['href']) . '">' . htmlspecialchars($t['label']) . '</a>';
+    }
+    echo '</div></div>';
 }
 
 function ff_render_sidebar(string $role): void
 {
   $current = basename($_SERVER['PHP_SELF'] ?? '');
+  $isSuperAdmin = !empty($GLOBALS['isSuperAdmin']);
   $subtitle = match ($role) {
-    'admin' => 'Admin Portal',
+    'admin' => $isSuperAdmin ? 'Super Admin' : 'District Admin',
     'partner' => 'Partner Portal',
     'agent' => 'Agent App',
     default => 'Customer',
   };
-  $items = ff_get_menu_items($role);
+  $items = ff_get_menu_items($role, $isSuperAdmin);
   ?>
   <aside class="ff-sidebar ff-sidebar-fixed" id="ffSidebar">
     <div class="ff-brand-box" style="justify-content:space-between;">
@@ -184,12 +274,16 @@ function ff_render_topbar(string $role, string $userLabel = '', bool $isLoggedIn
     </div>
   </header>
   <?php
+  if ($isLoggedIn) {
+    ff_render_section_tabs($role, !empty($GLOBALS['isSuperAdmin']));
+  }
 }
 
 function ff_render_bottom_nav(string $role): void
 {
   $current = basename($_SERVER['PHP_SELF'] ?? '');
-  $allLinks = array_values(array_filter(ff_get_menu_items($role), fn($i) => isset($i['href'])));
+  $isSuperAdmin = !empty($GLOBALS['isSuperAdmin']);
+  $allLinks = array_values(array_filter(ff_get_menu_items($role, $isSuperAdmin), fn($i) => isset($i['href'])));
   $items = array_slice($allLinks, 0, 4);
   ?>
   <nav class="ff-bottom-nav">

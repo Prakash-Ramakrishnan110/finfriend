@@ -1,6 +1,7 @@
 <?php
 header('Content-Type: application/json');
  include("admin-session-header.php");
+ff_deny_access($db_class, $utype, (int)$uid, 'This page is not available for Partner accounts.');
 $search = trim(strip_tags($_GET['q']));
 
 

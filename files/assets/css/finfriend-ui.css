@@ -602,3 +602,54 @@ body.app footer.footer {
 #global-loader {
   display: none !important;
 }
+
+/* Step 3 Section Tabs */
+.ff-section-tabs-wrap {
+  padding: 74px 20px 0 20px;
+  margin-bottom: -56px;
+  position: relative;
+  z-index: 20;
+}
+.ff-section-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--ff-border);
+  padding-bottom: 10px;
+}
+.ff-section-tab {
+  display: inline-flex;
+  align-items: center;
+  padding: 7px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ff-muted);
+  background: var(--ff-white);
+  border: 1px solid var(--ff-border);
+  text-decoration: none;
+  transition: all 0.15s ease;
+}
+.ff-section-tab:hover {
+  color: var(--ff-black);
+  border-color: var(--ff-black);
+}
+.ff-section-tab.active {
+  color: var(--ff-white);
+  background: var(--ff-black);
+  border-color: var(--ff-black);
+}
+@media (min-width: 768px) and (max-width: 1199px) {
+  body.app .ff-section-tabs-wrap { margin-left: var(--ff-sidebar-collapsed); }
+  body.app .ff-sidebar.expanded ~ .ff-section-tabs-wrap { margin-left: var(--ff-sidebar-w); }
+}
+@media (min-width: 1200px) {
+  body.app .ff-section-tabs-wrap { margin-left: var(--ff-sidebar-w); }
+  body.app.ff-sb-collapsed .ff-section-tabs-wrap { margin-left: var(--ff-sidebar-collapsed); }
+}
+@media (max-width: 767px) {
+  body.app .ff-section-tabs-wrap {
+    margin-left: 0 !important;
+    padding: 74px 12px 0 12px;
+  }
+}

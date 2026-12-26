@@ -1,5 +1,6 @@
 <?php
 include("admin-session-header.php");
+ff_require_super_admin($isSuperAdmin, $db_class, $utype, $uid);
 
 [$bScopeSql, $bScopeParams] = ff_branch_scope_clause('branch_id', $isSuperAdmin, $admin_district_branch_ids);
 $allowedBranches = $db_class->fetchAllPrepared(

@@ -83,7 +83,7 @@ $dueList = $db_class->fetchAllPrepared(
             <div class="ff-kpi-label">Due Today</div>
             <div class="ff-kpi-value"><?= $dueTodayCount ?></div>
           </a>
-          <a href="daily-collection.php?type=cash" class="ff-card" style="text-decoration:none; color:inherit;">
+          <a href="collection.php" class="ff-card" style="text-decoration:none; color:inherit;">
             <div class="ff-kpi-label">Collected Today</div>
             <div class="ff-kpi-value" style="color:var(--ff-success);">₹<?= number_format($collectedToday, 2) ?></div>
           </a>
@@ -91,7 +91,7 @@ $dueList = $db_class->fetchAllPrepared(
             <div class="ff-kpi-label">Overdue Customers</div>
             <div class="ff-kpi-value" style="color:var(--ff-danger);"><?= $overdueCount ?></div>
           </a>
-          <a href="daily-collection.php?type=cash" class="ff-card" style="text-decoration:none; color:inherit;">
+          <a href="collection.php" class="ff-card" style="text-decoration:none; color:inherit;">
             <div class="ff-kpi-label">Cash Collected</div>
             <div class="ff-kpi-value" style="color:var(--ff-warning);">₹<?= number_format($cashToHandover, 2) ?></div>
           </a>

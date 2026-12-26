@@ -191,7 +191,7 @@ $todaysDues = $db_class->fetchAllPrepared(
                           <?= $isOverdue ? 'Overdue' : 'Due Today' ?>
                         </span>
                       </td>
-                      <td data-label="Action"><a href="search-customer2.php" class="ff-btn ff-btn-primary" style="min-height:36px;">View</a></td>
+                      <td data-label="Action"><a href="customer.php" class="ff-btn ff-btn-primary" style="min-height:36px;">View</a></td>
                     </tr>
                   <?php endforeach; ?>
                 </tbody>

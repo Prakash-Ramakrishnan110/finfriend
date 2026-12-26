@@ -1,5 +1,6 @@
 <?php
 include("admin-session-header.php");
+ff_require_super_admin($isSuperAdmin, $db_class, $utype, $uid);
 require_once("../library/password_reset_helper.php");
 
 function ff_admin_can_manage_partner(DatabaseClass $db, bool $isSuperAdmin, int $adminId, array $allowedBranchIds, int $partnerId): bool
