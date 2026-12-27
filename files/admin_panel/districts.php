@@ -149,7 +149,7 @@ $districts = $db_class->fetchAllPrepared(
 
     <div class="main-content app-content">
       <div class="container-fluid" style="max-width:1360px;">
-        <h1 style="margin:0 0 16px; font-size:20px; font-weight:700; color:var(--ff-black);">Districts &amp; Franchise Outlets</h1>
+        <h1 style="margin:0 0 16px; font-size:20px; font-weight:700; color:var(--ff-black);">Districts &amp; Branches</h1>
 
         <?php if ($msg !== ''): ?>
           <div class="ff-state ff-state-success" style="margin-bottom:14px;"><?= htmlspecialchars($msg) ?></div>
