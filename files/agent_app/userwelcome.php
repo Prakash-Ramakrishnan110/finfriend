@@ -69,7 +69,7 @@ $dueList = $db_class->fetchAllPrepared(
     <?php include("sidebar.php"); ?>
 
     <div class="main-content app-content">
-      <div class="container-fluid" style="max-width:1360px;">
+      <div class="container-fluid">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
           <h1 style="margin:0; font-size:20px; font-weight:700; color:var(--ff-black);">Today's Work</h1>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -78,7 +78,7 @@ $dueList = $db_class->fetchAllPrepared(
           </div>
         </div>
 
-        <section class="ff-kpi-grid" style="margin-bottom:16px;">
+        <section class="ff-kpi-grid-5" style="margin-bottom:16px;">
           <a href="collection.php" class="ff-card" style="text-decoration:none; color:inherit;">
             <div class="ff-kpi-label">Due Today</div>
             <div class="ff-kpi-value"><?= $dueTodayCount ?></div>

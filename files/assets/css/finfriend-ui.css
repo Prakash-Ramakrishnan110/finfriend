@@ -102,11 +102,13 @@ body.app.ff-sb-collapsed .ff-sidebar-toggle svg { transform: rotate(180deg); }
 .ff-topbar {
   background: var(--ff-white);
   border-bottom: 1px solid var(--ff-border);
-  padding: 12px 16px;
+  padding: 0 16px;
+  height: 64px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: nowrap;
+  gap: 10px;
   position: sticky;
   top: 0;
   z-index: 30;
@@ -175,6 +177,18 @@ body.app.ff-sb-collapsed .ff-sidebar-toggle svg { transform: rotate(180deg); }
   gap: 12px;
 }
 
+.ff-kpi-grid-5 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.ff-kpi-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
 .ff-grid-2 {
   display: grid;
   grid-template-columns: 1fr;
@@ -209,6 +223,13 @@ body.app.ff-sb-collapsed .ff-sidebar-toggle svg { transform: rotate(180deg); }
   border: 1px solid var(--ff-border);
   border-radius: var(--ff-radius);
   padding: 16px;
+  box-shadow: 0 1px 2px rgba(17, 17, 17, 0.03);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+a.ff-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(17, 17, 17, 0.06);
+  border-color: #D1D5DB;
 }
 .ff-card-header {
   display: flex;
@@ -227,8 +248,8 @@ body.app.ff-sb-collapsed .ff-sidebar-toggle svg { transform: rotate(180deg); }
   color: var(--ff-black);
 }
 
-.ff-kpi-label { font-size: 12px; color: var(--ff-muted); font-weight: 600; }
-.ff-kpi-value { font-size: 20px; font-weight: 700; color: var(--ff-black); margin-top: 4px; }
+.ff-kpi-label { font-size: 12px; color: var(--ff-muted); font-weight: 600; line-height: 1.3; }
+.ff-kpi-value { font-size: clamp(17px, 1.75vw, 23px); font-weight: 700; color: var(--ff-black); margin-top: 6px; line-height: 1.2; word-break: break-word; }
 
 /* Buttons (44px+ touch targets; red reserved for primary brand actions) */
 .ff-btn {
@@ -347,7 +368,9 @@ body.app.ff-sb-collapsed .ff-sidebar-toggle svg { transform: rotate(180deg); }
   .ff-sidebar.expanded { width: var(--ff-sidebar-w); }
   .ff-sidebar .ff-nav-text { display: none; }
   .ff-sidebar.expanded .ff-nav-text { display: inline; }
-  .ff-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .ff-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .ff-kpi-grid-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .ff-kpi-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
   .ff-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ff-btn-block-mobile { width: auto; }
 }
@@ -359,6 +382,8 @@ body.app.ff-sb-collapsed .ff-sidebar-toggle svg { transform: rotate(180deg); }
   .ff-sidebar.collapsed { width: var(--ff-sidebar-collapsed); }
   .ff-sidebar.collapsed .ff-nav-text { display: none; }
   .ff-kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ff-kpi-grid-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .ff-kpi-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 .ff-nav-link {
@@ -399,30 +424,47 @@ body.app .main-content.app-content {
   padding-top: 78px !important;
 }
 @media (min-width: 768px) and (max-width: 1199px) {
-  body.app .ff-topbar-fixed { left: var(--ff-sidebar-collapsed); }
+  body.app .ff-topbar-fixed { left: var(--ff-sidebar-collapsed); width: auto !important; right: 0 !important; }
   body.app .main-content.app-content,
   body.app footer.footer {
-    margin-left: var(--ff-sidebar-collapsed);
+    margin-left: var(--ff-sidebar-collapsed) !important;
+    width: auto !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
   }
 }
 @media (min-width: 1200px) {
-  body.app .ff-topbar-fixed { left: var(--ff-sidebar-w); }
+  body.app .ff-topbar-fixed { left: var(--ff-sidebar-w); width: auto !important; right: 0 !important; }
   body.app .main-content.app-content,
   body.app footer.footer {
-    margin-left: var(--ff-sidebar-w);
+    margin-left: var(--ff-sidebar-w) !important;
+    width: auto !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
   }
-  body.app.ff-sb-collapsed .ff-topbar-fixed { left: var(--ff-sidebar-collapsed); }
+  body.app.ff-sb-collapsed .ff-topbar-fixed { left: var(--ff-sidebar-collapsed); width: auto !important; right: 0 !important; }
   body.app.ff-sb-collapsed .main-content.app-content,
   body.app.ff-sb-collapsed footer.footer {
-    margin-left: var(--ff-sidebar-collapsed);
+    margin-left: var(--ff-sidebar-collapsed) !important;
+    width: auto !important;
+    max-width: none !important;
   }
+}
+@media (max-width: 991px) {
+  .ff-header-clock { display: none !important; }
 }
 @media (max-width: 767px) {
   body.app .main-content.app-content {
     margin-left: 0 !important;
-    padding: 78px 12px 80px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 76px 12px 84px !important;
   }
-  body.app .ff-topbar-fixed { left: 0 !important; margin-left: 0 !important; }
+  body.app .ff-topbar-fixed { left: 0 !important; margin-left: 0 !important; width: 100% !important; padding: 0 12px !important; }
+  body.app footer.footer { margin-left: 0 !important; width: 100% !important; }
+}
 }
 .ff-search-input {
   min-height: 38px;
@@ -457,7 +499,16 @@ body.app .main-content.app-content {
   background: var(--ff-white);
   color: var(--ff-text);
 }
-@media (max-width: 639px) { .ff-search-input, .ff-hide-mobile { display: none; } }
+@media (max-width: 639px) {
+  .ff-search-input, .ff-hide-mobile, .ff-header-clock { display: none !important; }
+  .ff-card { padding: 13px; }
+  .ff-page-head h1 { font-size: 18px; }
+  .ff-section-tabs-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .ff-section-tabs-wrap::-webkit-scrollbar { display: none; }
+}
+@media (max-width: 479px) {
+  .ff-hide-xs { display: none !important; }
+}
 
 /* Global FinFriend Theme Overrides for Inner Pages (Cards, Tables, Forms, Buttons) */
 body.app .main-content.app-content .card {

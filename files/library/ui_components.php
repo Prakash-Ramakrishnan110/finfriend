@@ -238,20 +238,20 @@ function ff_render_topbar(string $role, string $userLabel = '', bool $isLoggedIn
   $dispDist = trim((string)($_SESSION['ff_district_label'] ?? ''));
   ?>
   <header class="ff-topbar ff-topbar-fixed">
-    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:nowrap; min-width:0; overflow:hidden;">
       <?php if ($dispName !== ''): ?>
-        <span style="font-weight:700; font-size:14px; color:var(--ff-black);"><?= htmlspecialchars($dispName) ?></span>
+        <span class="ff-topbar-name" style="font-weight:700; font-size:14px; color:var(--ff-black); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"><?= htmlspecialchars($dispName) ?></span>
         <?php if ($dispRole !== ''): ?>
-          <span class="ff-badge ff-badge-info" style="font-size:11px;"><?= htmlspecialchars($dispRole) ?></span>
+          <span class="ff-badge ff-badge-info" style="font-size:11px; flex-shrink:0;"><?= htmlspecialchars($dispRole) ?></span>
         <?php endif; ?>
         <?php if ($dispDist !== ''): ?>
-          <span class="ff-badge ff-badge-warning" style="font-size:11px;"><?= htmlspecialchars($dispDist) ?></span>
+          <span class="ff-badge ff-badge-warning ff-hide-xs" style="font-size:11px; flex-shrink:0;"><?= htmlspecialchars($dispDist) ?></span>
         <?php endif; ?>
       <?php elseif ($userLabel !== ''): ?>
-        <span style="font-weight:700; font-size:14px; color:var(--ff-black);"><?= htmlspecialchars($userLabel) ?></span>
+        <span class="ff-topbar-name" style="font-weight:700; font-size:14px; color:var(--ff-black); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"><?= htmlspecialchars($userLabel) ?></span>
       <?php endif; ?>
     </div>
-    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+    <div style="display:flex; align-items:center; gap:8px; flex-wrap:nowrap; flex-shrink:0;">
       <span class="ff-header-clock ff-hide-mobile">
         <?= ff_svg_icon('cal') ?>
         <span class="ff-clock-text"><?= htmlspecialchars($dateStr) ?></span>

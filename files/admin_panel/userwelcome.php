@@ -153,7 +153,7 @@ if ($cached !== null) {
     <?php include("sidebar.php"); ?>
 
     <div class="main-content app-content">
-      <div class="container-fluid" style="max-width:1360px;">
+      <div class="container-fluid">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
           <h1 style="margin:0; font-size:20px; font-weight:700; color:var(--ff-black);">Admin Summary</h1>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
