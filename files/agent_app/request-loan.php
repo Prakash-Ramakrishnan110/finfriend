@@ -21,36 +21,47 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         $long = trim((string)($_COOKIE["long"] ?? ''));
 
         try {
-            $db_class->beginTransaction();
-
-            $loanRow = $db_class->fetchOnePrepared(
-                "SELECT loan_id FROM loan WHERE branch_id = ? AND (loan_status = 'Sales' OR loan_status = 'Re-Sales') ORDER BY loan_id ASC LIMIT 1 FOR UPDATE",
-                [$agent_branch_id]
+            $custCheck = $db_class->fetchOnePrepared(
+                "SELECT customer_id FROM customer WHERE customer_id = ? AND branch_id = ? AND active_sts = 'Y' AND deleted_at IS NULL LIMIT 1",
+                [(int)$customer_id, $agent_branch_id]
             );
-
-            if (!$loanRow) {
-                $db_class->rollBack();
-                $formErr = "No available loan slots in your branch right now. Please ask a Partner or Admin to add a deposit.";
+            if ($custCheck === null) {
+                $formErr = "Selected customer is not active in your branch.";
             } else {
-                $loan_id = (int)$loanRow['loan_id'];
+                $db_class->beginTransaction();
 
-                $db_class->prepareAndExecute(
-                    "INSERT INTO loan_request (loan_id, customer_id, requested_by, requested_by_id, requested_date, requested_time, request_status, latitude, longitude, branch_id)
-                     VALUES (?, ?, ?, ?, ?, ?, 'Requested', ?, ?, ?)",
-                    [$loan_id, $customer_id, $utype, $uid, $d, $t, $lat, $long, $agent_branch_id]
+                $loanRow = $db_class->fetchOnePrepared(
+                    "SELECT loan_id FROM loan WHERE branch_id = ? AND (loan_status = 'Sales' OR loan_status = 'Re-Sales') ORDER BY loan_id ASC LIMIT 1 FOR UPDATE",
+                    [$agent_branch_id]
                 );
 
-                $db_class->prepareAndExecute(
-                    "UPDATE loan SET loan_status = 'Requested' WHERE loan_id = ?",
-                    [$loan_id]
-                );
+                if (!$loanRow) {
+                    $db_class->rollBack();
+                    $formErr = "No available loan slots in your branch right now. Please ask a Partner or Admin to add a deposit.";
+                } else {
+                    $loan_id = (int)$loanRow['loan_id'];
 
-                $db_class->commit();
-                header("Location: loan.php?r=1&status=" . urlencode("Loan request submitted (Slot #" . $loan_id . ")"));
-                exit();
+                    $db_class->prepareAndExecute(
+                        "INSERT INTO loan_request (loan_id, customer_id, requested_by, requested_by_id, requested_date, requested_time, request_status, status_by, status_by_id, status_date, status_time, reason, latitude, longitude, branch_id)
+                         VALUES (?, ?, ?, ?, ?, ?, 'Requested', '', 0, ?, ?, '', ?, ?, ?)",
+                        [$loan_id, (int)$customer_id, $utype, $uid, $d, $t, $d, $t, $lat, $long, $agent_branch_id]
+                    );
+
+                    $db_class->prepareAndExecute(
+                        "UPDATE loan SET loan_status = 'Requested' WHERE loan_id = ?",
+                        [$loan_id]
+                    );
+
+                    $db_class->commit();
+                    header("Location: loan.php?r=1&status=" . urlencode("Loan request submitted (Slot #" . $loan_id . ")"));
+                    exit();
+                }
             }
         } catch (Throwable $e) {
-            $db_class->rollBack();
+            if ($db_class->getPdo()->inTransaction()) {
+                $db_class->rollBack();
+            }
+            error_log("Agent request-loan failed: " . $e->getMessage());
             $formErr = "Could not submit loan request. Please try again.";
         }
     }

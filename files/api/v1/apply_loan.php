@@ -36,10 +36,12 @@ try {
 
     $tz = new DateTimeZone('Asia/Kolkata');
     $now = new DateTimeImmutable('now', $tz);
+    $d = $now->format('Y/m/d');
+    $t = $now->format('H:i:s');
     $db_class->prepareAndExecute(
-        "INSERT INTO loan_request (loan_id, customer_id, requested_by, requested_by_id, requested_date, requested_time, request_status, branch_id)
-         VALUES (?, ?, 'customer', ?, ?, ?, 'Requested', ?)",
-        [$loan['loan_id'], $cid, $cid, $now->format('Y/m/d'), $now->format('H:i:s'), $cust['branch_id']]
+        "INSERT INTO loan_request (loan_id, customer_id, requested_by, requested_by_id, requested_date, requested_time, request_status, status_by, status_by_id, status_date, status_time, reason, latitude, longitude, branch_id)
+         VALUES (?, ?, 'customer', ?, ?, ?, 'Requested', '', 0, ?, ?, '', '', '', ?)",
+        [$loan['loan_id'], $cid, $cid, $d, $t, $d, $t, $cust['branch_id']]
     );
     $reqId = (int)$db_class->getPdo()->lastInsertId();
 
