@@ -112,7 +112,7 @@ body.app.ff-sb-collapsed .ff-sidebar-toggle svg { transform: rotate(180deg); }
   z-index: 30;
 }
 
-.ff-content { padding: 16px; width: 100%; max-width: 1360px; margin: 0 auto; }
+.ff-content { padding: 16px; width: 100%; max-width: 100%; margin: 0; }
 
 /* Mobile Bottom Bar (<768px) */
 .ff-bottom-nav {
@@ -518,10 +518,14 @@ body.app .main-content.app-content .btn-danger {
   border-color: var(--ff-brand) !important;
   color: var(--ff-white) !important;
 }
-body.app .main-content.app-content .ff-center-wrap {
-  max-width: 1360px;
-  width: 100%;
-  margin: 0 auto;
+body.app .main-content.app-content .ff-center-wrap,
+body.app .main-content.app-content > .container-fluid,
+body.app .main-content.app-content .main-container.container-fluid {
+  max-width: 100% !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding-left: 18px !important;
+  padding-right: 18px !important;
 }
 body.app .main-content.app-content .row > .col-md-12.col-xl-6:only-child {
   flex: 0 0 100%;
