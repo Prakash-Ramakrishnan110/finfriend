@@ -217,88 +217,11 @@ $apkSizeMb = $apkExists ? number_format(filesize($apkAbs) / (1024 * 1024), 1) . 
     .ff-landing-wrap {
       width: 100%;
       min-height: 100vh;
-      display: grid;
-      grid-template-columns: 46% 54%;
-      background: #F8FAFC;
-    }
-
-    .ff-brand-panel {
-      position: relative;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
-      padding: 48px 44px;
-      color: #FFFFFF;
       background:
-        radial-gradient(circle at 18% 18%, rgba(253, 23, 23, 0.35), transparent 52%),
-        radial-gradient(circle at 85% 80%, rgba(185, 28, 28, 0.25), transparent 50%),
-        linear-gradient(155deg, #7F1D1D 0%, #2B0909 48%, #0B0F17 100%);
-      overflow: hidden;
-    }
-
-    .ff-brand-panel::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
-      background-size: 24px 24px;
-      pointer-events: none;
-    }
-
-    .ff-brand-content {
-      position: relative;
-      z-index: 1;
-      max-width: 440px;
-      margin: auto 0;
-    }
-
-    .ff-brand-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 12px;
-      background: rgba(255, 255, 255, 0.96);
-      padding: 10px 16px;
-      border-radius: 14px;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
-      margin-bottom: 28px;
-    }
-
-    .ff-trust-list {
-      list-style: none;
-      margin: 28px 0 0;
-      padding: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-
-    .ff-trust-list li {
-      display: flex;
-      align-items: flex-start;
-      gap: 12px;
-      font-size: 14px;
-      line-height: 1.45;
-      color: rgba(255, 255, 255, 0.92);
-    }
-
-    .ff-trust-icon {
-      flex-shrink: 0;
-      width: 22px;
-      height: 22px;
-      border-radius: 999px;
-      background: rgba(253, 23, 23, 0.25);
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      margin-top: 1px;
-    }
-
-    .ff-auth-panel {
-      display: flex;
-      flex-direction: column;
-      min-height: 100vh;
-      background: #F8FAFC;
+        linear-gradient(135deg, rgba(11, 15, 23, 0.45), rgba(11, 15, 23, 0.35)),
+        url('assets/images/brand/auth-bg.jpg?v=2') center/cover no-repeat fixed #0B0F17;
     }
 
     .ff-landing-main {
@@ -307,48 +230,18 @@ $apkSizeMb = $apkExists ? number_format(filesize($apkAbs) / (1024 * 1024), 1) . 
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 32px 20px;
+      padding: 28px 16px;
     }
 
     .ff-landing-card {
       width: 100%;
       max-width: 420px;
       background: var(--ff-white);
-      border: 1px solid var(--ff-border);
+      border: 1px solid rgba(255, 255, 255, 0.14);
       border-top: 4px solid var(--ff-brand);
       border-radius: 16px;
-      padding: 30px 26px;
-      box-shadow: 0 18px 45px rgba(15, 23, 42, 0.08);
-    }
-
-    @media (max-width: 899px) {
-      .ff-landing-wrap {
-        grid-template-columns: 1fr;
-      }
-      .ff-brand-panel {
-        padding: 20px 18px;
-      }
-      .ff-brand-content {
-        margin: 0;
-        max-width: 100%;
-      }
-      .ff-brand-badge {
-        margin-bottom: 10px;
-        padding: 8px 12px;
-      }
-      .ff-brand-headline {
-        font-size: 20px !important;
-      }
-      .ff-trust-list,
-      .ff-brand-foot {
-        display: none;
-      }
-      .ff-auth-panel {
-        min-height: auto;
-      }
-      .ff-landing-main {
-        padding: 20px 16px;
-      }
+      padding: 28px 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
     }
 
     .ff-field {
@@ -402,48 +295,10 @@ $apkSizeMb = $apkExists ? number_format(filesize($apkAbs) / (1024 * 1024), 1) . 
 </head>
 
 <body class="ff-landing-wrap">
-  <aside class="ff-brand-panel">
-    <div class="ff-brand-content">
-      <div class="ff-brand-badge">
-        <img src="assets/images/brand/finfriend-logo.png" alt="Devasena" style="height:40px; object-fit:contain;">
-      </div>
-      <h2 class="ff-brand-headline" style="margin:0 0 10px; font-size:28px; font-weight:800; line-height:1.2; color:#FFFFFF;">
-        Simple, Transparent Micro-Lending &amp; Franchise Management
-      </h2>
-      <p style="margin:0; font-size:14px; line-height:1.6; color:rgba(255,255,255,0.78);">
-        One secure portal for Head Office, District Admins, Partners, and Field Agents.
-      </p>
-      <ul class="ff-trust-list">
-        <li>
-          <span class="ff-trust-icon">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-          </span>
-          <span><strong>District &amp; Branch Isolation</strong> — Every franchise sees only its own customers, loans, and funds.</span>
-        </li>
-        <li>
-          <span class="ff-trust-icon">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-          </span>
-          <span><strong>Real-Time Collections &amp; Handover</strong> — Track disbursements, daily dues, fines, and receipts live.</span>
-        </li>
-        <li>
-          <span class="ff-trust-icon">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-          </span>
-          <span><strong>Protected Staff Access</strong> — Role-based permissions, 2FA support, and full audit logging.</span>
-        </li>
-      </ul>
-    </div>
-    <div class="ff-brand-foot" style="position:relative; z-index:1; font-size:12px; color:rgba(255,255,255,0.6);">
-      Devasena Staff &amp; Franchise Portal
-    </div>
-  </aside>
-
-  <div class="ff-auth-panel">
   <main class="ff-landing-main">
     <div class="ff-landing-card">
       <div style="text-align:center; margin-bottom:20px;">
-        <img src="assets/images/brand/finfriend-logo.png" alt="Devasena" style="height:56px; object-fit:contain;">
+        <img src="assets/images/brand/finfriend-logo.png" alt="Devasena" style="height:64px; object-fit:contain;">
         <h1 style="margin:10px 0 4px; font-size:20px; font-weight:800; color:var(--ff-black);">Staff Portal Sign In</h1>
         <p style="margin:0; font-size:13px; color:var(--ff-muted);">Super Admin, Admin, Partner &amp; Agent Login</p>
       </div>
@@ -506,10 +361,9 @@ $apkSizeMb = $apkExists ? number_format(filesize($apkAbs) / (1024 * 1024), 1) . 
       </div>
     </div>
   </main>
-  <footer style="text-align:center; padding:14px; font-size:12px; color:var(--ff-muted);">
+  <footer style="text-align:center; padding:14px; font-size:12px; color:#E5E7EB;">
     &copy; <?= date('Y') ?> devasena.fusionengine.in &middot; Fusion Engine Technology.
   </footer>
-  </div>
 </body>
 
 </html>
