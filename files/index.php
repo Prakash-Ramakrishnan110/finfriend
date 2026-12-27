@@ -215,16 +215,101 @@ $apkSizeMb = $apkExists ? number_format(filesize($apkAbs) / (1024 * 1024), 1) . 
     }
 
     .ff-landing-wrap {
+      position: relative;
       width: 100%;
       min-height: 100vh;
       display: flex;
       flex-direction: column;
+      background: #0B0F17;
+      overflow-x: hidden;
+    }
+
+    .ff-bg-stage {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .ff-bg-photo {
+      position: absolute;
+      inset: -4%;
       background:
-        linear-gradient(135deg, rgba(11, 15, 23, 0.45), rgba(11, 15, 23, 0.35)),
-        url('assets/images/brand/auth-bg.jpg?v=2') center/cover no-repeat fixed #0B0F17;
+        linear-gradient(135deg, rgba(11, 15, 23, 0.42), rgba(11, 15, 23, 0.34)),
+        url('assets/images/brand/auth-bg.jpg?v=2') center/cover no-repeat #0B0F17;
+      animation: ffBgDrift 22s ease-in-out infinite alternate;
+      will-change: transform;
+    }
+
+    .ff-bg-orb {
+      position: absolute;
+      border-radius: 999px;
+      filter: blur(70px);
+      opacity: 0.36;
+      will-change: transform, opacity;
+    }
+
+    .ff-bg-orb-1 {
+      width: 360px;
+      height: 360px;
+      top: -80px;
+      left: -60px;
+      background: radial-gradient(circle, rgba(253, 23, 23, 0.75), transparent 70%);
+      animation: ffOrbFloat1 14s ease-in-out infinite alternate;
+    }
+
+    .ff-bg-orb-2 {
+      width: 420px;
+      height: 420px;
+      bottom: -110px;
+      right: -80px;
+      background: radial-gradient(circle, rgba(220, 38, 38, 0.65), transparent 70%);
+      animation: ffOrbFloat2 18s ease-in-out infinite alternate;
+    }
+
+    .ff-bg-sweep {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(115deg, transparent 35%, rgba(253, 23, 23, 0.10) 50%, transparent 65%);
+      transform: translateX(-100%);
+      animation: ffLightSweep 11s ease-in-out infinite;
+    }
+
+    @keyframes ffBgDrift {
+      0% { transform: scale(1) translate3d(0, 0, 0); }
+      100% { transform: scale(1.06) translate3d(-1.5%, -1%, 0); }
+    }
+
+    @keyframes ffOrbFloat1 {
+      0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.30; }
+      100% { transform: translate3d(90px, 60px, 0) scale(1.18); opacity: 0.45; }
+    }
+
+    @keyframes ffOrbFloat2 {
+      0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.28; }
+      100% { transform: translate3d(-90px, -60px, 0) scale(1.15); opacity: 0.42; }
+    }
+
+    @keyframes ffLightSweep {
+      0%, 25% { transform: translateX(-100%); }
+      75%, 100% { transform: translateX(100%); }
+    }
+
+    @keyframes ffCardEnter {
+      from { opacity: 0; transform: translateY(14px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .ff-bg-photo, .ff-bg-orb, .ff-bg-sweep, .ff-landing-card {
+        animation: none !important;
+      }
     }
 
     .ff-landing-main {
+      position: relative;
+      z-index: 1;
       flex: 1;
       width: 100%;
       display: flex;
@@ -242,6 +327,7 @@ $apkSizeMb = $apkExists ? number_format(filesize($apkAbs) / (1024 * 1024), 1) . 
       border-radius: 16px;
       padding: 28px 24px;
       box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      animation: ffCardEnter 0.45s ease-out both;
     }
 
     .ff-field {
@@ -295,6 +381,12 @@ $apkSizeMb = $apkExists ? number_format(filesize($apkAbs) / (1024 * 1024), 1) . 
 </head>
 
 <body class="ff-landing-wrap">
+  <div class="ff-bg-stage" aria-hidden="true">
+    <div class="ff-bg-photo"></div>
+    <div class="ff-bg-orb ff-bg-orb-1"></div>
+    <div class="ff-bg-orb ff-bg-orb-2"></div>
+    <div class="ff-bg-sweep"></div>
+  </div>
   <main class="ff-landing-main">
     <div class="ff-landing-card">
       <div style="text-align:center; margin-bottom:20px;">
@@ -361,7 +453,7 @@ $apkSizeMb = $apkExists ? number_format(filesize($apkAbs) / (1024 * 1024), 1) . 
       </div>
     </div>
   </main>
-  <footer style="text-align:center; padding:14px; font-size:12px; color:#E5E7EB;">
+  <footer style="position:relative; z-index:1; text-align:center; padding:14px; font-size:12px; color:#E5E7EB;">
     &copy; <?= date('Y') ?> devasena.fusionengine.in &middot; Fusion Engine Technology.
   </footer>
 </body>
