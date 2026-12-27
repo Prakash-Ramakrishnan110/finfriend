@@ -22,7 +22,7 @@
     <link href="../assets/css/style.css" rel="stylesheet">
     <link href="../assets/css/plugins.css" rel="stylesheet">
     <link href="../assets/css/icons.css" rel="stylesheet">
-    <link href="../assets/css/finfriend-ui.css" rel="stylesheet">
+    <link href="../assets/css/finfriend-ui.css?v=20261227" rel="stylesheet">
 	
 <style>	
 .err{
