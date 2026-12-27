@@ -879,7 +879,7 @@ class _PassbookShellState extends State<PassbookShell> {
             ),
           ],
           const SizedBox(height: 14),
-          const Text('Repayment Schedule', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+          Text(_isTa ? 'திருப்பிச் செலுத்தும் அட்டவணை' : 'Repayment Schedule', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
           const SizedBox(height: 8),
           if (_schedule.isEmpty)
             Container(
@@ -897,31 +897,96 @@ class _PassbookShellState extends State<PassbookShell> {
               final s = entry.value;
               final isPaid = s['status'] == 'Paid';
               final sFine = ((s['fine'] ?? 0) as num).toDouble();
-              return Card(
-                color: DevasenaColors.white,
-                child: ListTile(
-                  title: Text('Installment #$idx • ${s['due_date']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text(
-                    'Base: ₹${s['amount']}${sFine > 0 ? ' + Fee: ₹${sFine.toStringAsFixed(0)}' : ''} • Total: ₹${s['total']}',
-                  ),
-                  trailing: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: isPaid ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7),
-                      borderRadius: BorderRadius.circular(999),
+              final sBase = ((s['amount'] ?? 0) as num).toDouble();
+              final sTotal = ((s['total'] ?? 0) as num).toDouble();
+              return Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: DevasenaColors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: isPaid ? const Color(0xFFBBF7D0) : DevasenaColors.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          _isTa ? 'தவணை #$idx' : 'Installment #$idx',
+                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: isPaid ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            isPaid ? (_isTa ? 'செலுத்தப்பட்டது' : 'Paid') : (_isTa ? 'நிலுவை' : 'Pending'),
+                            style: TextStyle(
+                              color: isPaid ? DevasenaColors.success : const Color(0xFF92400E),
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                    child: Text(
-                      isPaid ? 'Paid' : 'Pending',
-                      style: TextStyle(
-                        color: isPaid ? DevasenaColors.success : const Color(0xFF92400E),
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12,
+                    const SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          '${_isTa ? 'கடைசி தேதி' : 'Due Date'}: ${s['due_date']}',
+                          style: const TextStyle(fontSize: 13, color: DevasenaColors.muted, fontWeight: FontWeight.w600),
+                        ),
+                        Text(
+                          '₹${sTotal.toStringAsFixed(0)}',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: isPaid ? DevasenaColors.success : DevasenaColors.black,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (sFine > 0) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'Base ₹${sBase.toStringAsFixed(0)} + Late Fee ₹${sFine.toStringAsFixed(0)}',
+                        style: const TextStyle(fontSize: 12, color: DevasenaColors.danger, fontWeight: FontWeight.w600),
                       ),
-                    ),
-                  ),
+                    ],
+                  ],
                 ),
               );
             }),
+          if (loan != null) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => LoanAgreementSignScreen(
+                      initialTamil: _isTa,
+                      submitLoanAfterSign: false,
+                    ),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.description_outlined, size: 18),
+              label: Text(
+                _isTa ? 'கடன் ஒப்பந்தம் & கையொப்பம்' : 'View / Sign Loan Agreement',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(46),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+          ],
         ],
       ),
     );
