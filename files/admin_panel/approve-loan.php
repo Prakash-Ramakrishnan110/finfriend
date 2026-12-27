@@ -43,18 +43,45 @@ try {
     );
 
     $da = LoanCalculator::DEFAULT_UNIT_AMOUNT;
+    $reqBranchId = (int)$req['branch_id'] > 0 ? (int)$req['branch_id'] : $admin_branch_id;
     $db_class->prepareAndExecute(
         "INSERT INTO loan_disbursed (loan_request_id, loan_id, customer_id, requested_by, requested_by_id, disbursed_date, disbursed_time, disbursed_by, disbursed_by_id, status, disbursed_amount, branch_id, disbursed_type, reference_number) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'disbursed', ?, ?, ?, ?)",
-        [$loan_rid, $lid, $cid, $rb, $rbid, $d, $t, $utype, $uid, $da, $admin_branch_id, $dt, $rn]
+        [$loan_rid, $lid, $cid, $rb, $rbid, $d, $t, $utype, $uid, $da, $reqBranchId, $dt, $rn]
     );
     $ldid = (int)$db_class->getPdo()->lastInsertId();
 
     $schedule = LoanCalculator::calculateSchedule($date->format('Y-m-d'));
+    $zeroDate = '1970-01-01';
+    $zeroTime = '00:00:00';
     foreach ($schedule as $item) {
         $dueDate = str_replace('-', '/', $item['due_date']);
         $db_class->prepareAndExecute(
-            "INSERT INTO loan_schedule (loan_id, customer_id, loan_requested_id, loan_requested_by, loan_requested_by_id, loan_disbursed_id, loan_due_date, loan_payment_status, loan_due_amount, branch_id) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)",
-            [$lid, $cid, $loan_rid, $rb, $rbid, $ldid, $dueDate, $item['due_amount'], $admin_branch_id]
+            "INSERT INTO loan_schedule (
+                loan_id, customer_id, loan_requested_id, loan_requested_by, loan_requested_by_id,
+                loan_disbursed_id, loan_due_date, loan_payment_status, loan_due_amount,
+                loan_payment_type, fine_days, loan_paid_date, loan_paid_time, loan_paid_by, loan_paid_by_id,
+                content, content_date, content_time, content_by, content_by_id,
+                fine_request_date, fine_request_time, fine_request_by, fine__request_by_id,
+                fine_approved_date, fine_approved_time, fine_approved_by, fine_approved_by_id,
+                fine_request_status, branch_id
+             ) VALUES (
+                ?, ?, ?, ?, ?,
+                ?, ?, 'pending', ?,
+                '', 0, ?, ?, '', 0,
+                '', ?, ?, '', 0,
+                ?, ?, '', 0,
+                ?, ?, '', 0,
+                '', ?
+             )",
+            [
+                $lid, $cid, $loan_rid, $rb, $rbid,
+                $ldid, $dueDate, $item['due_amount'],
+                $zeroDate, $zeroTime,
+                $zeroDate, $zeroTime,
+                $zeroDate, $zeroTime,
+                $zeroDate, $zeroTime,
+                $reqBranchId,
+            ]
         );
     }
 
