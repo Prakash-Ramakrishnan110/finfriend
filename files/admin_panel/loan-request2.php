@@ -54,6 +54,10 @@ $req = $lridInt > 0
               <div style="background:var(--ff-bg); padding:12px; border-radius:10px;"><div class="ff-kpi-label">PAN</div><div class="ff-kpi-value" style="font-size:17px;"><?= htmlspecialchars((string)($req['pan_card_no'] ?: '-')) ?></div></div>
             </div>
 
+            <div style="margin-bottom:16px;">
+              <a href="view-agreement.php?lrid=<?= (int)$req['loan_request_id'] ?>" class="ff-btn ff-btn-outline">View Signed Agreement</a>
+            </div>
+
             <?php if ($status === 'Requested'): ?>
               <form method="post" action="approve-loan.php" style="border-top:1px solid var(--ff-border); padding-top:16px;">
                 <input type="hidden" name="lrid" value="<?= htmlspecialchars($lrid) ?>">
@@ -73,7 +77,6 @@ $req = $lridInt > 0
                 </div>
                 <div style="display:flex; gap:10px; flex-wrap:wrap;">
                   <button type="submit" class="ff-btn ff-btn-success">Approve &amp; Disburse ₹4,500</button>
-                  <a href="view-agreement.php?lrid=<?= (int)$req['loan_request_id'] ?>" class="ff-btn ff-btn-outline">View Signed Agreement</a>
                   <a href="reject-loan.php?lrid=<?= urlencode($lrid) ?>" class="ff-btn ff-btn-danger">Reject Request</a>
                 </div>
               </form>
