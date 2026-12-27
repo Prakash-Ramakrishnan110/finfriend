@@ -38,7 +38,29 @@ $branchAgents = $db_class->fetchAllPrepared(
 
 $reqNotice = '';
 $reqErr = '';
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_customer_id'])) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reset_customer_pwd_id'])) {
+    if (!ff_verify_csrf()) {
+        $reqErr = 'Invalid or expired form token. Please refresh and try again.';
+    } else {
+        $rcid = (int)$_POST['reset_customer_pwd_id'];
+        $cRow = $db_class->fetchOnePrepared("SELECT customer_id, name, mobileno, branch_id FROM customer WHERE customer_id = ? AND deleted_at IS NULL LIMIT 1", [$rcid]);
+        if ($cRow === null || !ff_can_access_branch($db_class, $utype, (int)$uid, $admin_district_id, $isSuperAdmin, (int)$cRow['branch_id'])) {
+            ff_deny_access($db_class, $utype, (int)$uid, 'Cannot reset password for customer outside your district.', 'customer', $rcid);
+        }
+        $tempPwd = bin2hex(random_bytes(4));
+        $pwdHash = DatabaseClass::hashPassword($tempPwd);
+        $db_class->prepareAndExecute(
+            "UPDATE customer SET password = ?, must_change_password = 1, session_version = session_version + 1 WHERE customer_id = ?",
+            [$pwdHash, $rcid]
+        );
+        $db_class->prepareAndExecute("DELETE FROM api_tokens WHERE user_type = 'customer' AND user_id = ?", [$rcid]);
+        ff_audit_log($db_class, $utype, (int)$uid, 'customer_temp_password_reset', 'customer', $rcid, ['mobileno' => (string)$cRow['mobileno']]);
+        $reqNotice = "Temporary password reset for <strong>" . htmlspecialchars((string)$cRow['name']) . "</strong> &mdash; "
+            . "App Username (Mobile): <code>" . htmlspecialchars((string)$cRow['mobileno']) . "</code> | "
+            . "Temporary Password: <code>" . htmlspecialchars($tempPwd) . "</code> "
+            . "(Customer will be asked to set a new password on first login.)";
+    }
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_customer_id'])) {
     if (!ff_verify_csrf()) {
         $reqErr = 'Invalid or expired form token. Please refresh and try again.';
     } else {
@@ -146,7 +168,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_customer_id'])
                     $newCid = (int)$db_class->getPdo()->lastInsertId();
                     $db_class->prepareAndExecute("UPDATE account_requests SET status = 'approved' WHERE id = ?", [$reqId]);
                     ff_audit_log($db_class, $utype, $uid, 'account_request_approved', 'customer', $newCid, ['req_id' => $reqId, 'agent_id' => $agentId, 'branch_id' => $targetBranchId, 'must_change_password' => 1]);
-                    $reqNotice = "Customer account created for " . htmlspecialchars((string)$reqRow['name']) . " (Mobile: " . htmlspecialchars($mob) . ") and assigned to Agent #$agentId. Customer must set their password via OTP on first login.";
+                    $reqNotice = "Customer account created for <strong>" . htmlspecialchars((string)$reqRow['name']) . "</strong> &mdash; "
+                        . "App Username (Mobile): <code>" . htmlspecialchars($mob) . "</code> | "
+                        . "Temporary Password: <code>" . htmlspecialchars($tempPwd) . "</code> "
+                        . "(Assigned to Agent #$agentId. Share this with the customer; the app will ask them to set a new password on first login.)";
                 }
             }
         }
@@ -371,6 +396,11 @@ function ff_mask_aadhaar(string $aadhaar): string
                         <div style="display:flex; gap:6px; flex-wrap:wrap;">
                           <a href="view-customer.php?cid=<?= $cidHash ?>" class="ff-btn ff-btn-outline" style="min-height:34px; padding:4px 10px; font-size:13px;">View</a>
                           <a href="edit-customer.php?cid=<?= $cidHash ?>" class="ff-btn ff-btn-primary" style="min-height:34px; padding:4px 10px; font-size:13px;">Edit</a>
+                          <form method="post" action="" style="display:inline;" onsubmit="return confirm('Generate a new temporary password for this customer?');">
+                            <?= ff_csrf_field() ?>
+                            <input type="hidden" name="reset_customer_pwd_id" value="<?= (int)$c['customer_id'] ?>">
+                            <button type="submit" class="ff-btn ff-btn-outline" style="min-height:34px; padding:4px 10px; font-size:13px;">Reset Password</button>
+                          </form>
                           <?php if ($isSuperAdmin): ?>
                             <form method="post" action="" style="display:inline;" onsubmit="return confirm('Delete this customer? If they have loan history, they will be deactivated instead.');">
                               <?= ff_csrf_field() ?>
