@@ -73,6 +73,7 @@ $req = $lridInt > 0
                 </div>
                 <div style="display:flex; gap:10px; flex-wrap:wrap;">
                   <button type="submit" class="ff-btn ff-btn-success">Approve &amp; Disburse ₹4,500</button>
+                  <a href="view-agreement.php?lrid=<?= (int)$req['loan_request_id'] ?>" class="ff-btn ff-btn-outline">View Signed Agreement</a>
                   <a href="reject-loan.php?lrid=<?= urlencode($lrid) ?>" class="ff-btn ff-btn-danger">Reject Request</a>
                 </div>
               </form>

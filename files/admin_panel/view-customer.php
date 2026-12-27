@@ -95,11 +95,12 @@ function ff_view_mask_aadhaar(string $val): string
                   </tbody>
                 </table>
               </div>
-              <?php if (!empty($customer['latitude']) && !empty($customer['longitude'])): ?>
-                <div style="margin-top:12px;">
+              <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
+                <?php if (!empty($customer['latitude']) && !empty($customer['longitude'])): ?>
                   <a target="_blank" rel="noopener" href="https://maps.google.com/?q=<?= urlencode((string)$customer['latitude'] . ',' . (string)$customer['longitude']) ?>" class="ff-btn ff-btn-outline" style="min-height:36px;">Open GPS Location</a>
-                </div>
-              <?php endif; ?>
+                <?php endif; ?>
+                <a href="view-agreement.php?cid=<?= (int)$customer['customer_id'] ?>" class="ff-btn ff-btn-outline" style="min-height:36px;">View Signed Agreement</a>
+              </div>
             </section>
           </div>
 

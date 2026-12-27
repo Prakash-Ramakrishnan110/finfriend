@@ -1,11 +1,14 @@
 <?php
 require_once __DIR__ . '/_bootstrap.php';
+require_once __DIR__ . '/../../library/agreement_helper.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     ff_json_out(['ok' => false, 'error' => 'Method not allowed'], 405);
 }
 
 $cid = ff_require_customer_token($db_class);
+$in = ff_json_input();
+$agreementId = (int)($in['agreement_id'] ?? 0);
 
 $cust = $db_class->fetchOnePrepared(
     "SELECT branch_id, aadhar_card_verification_status, bank_verification_status, pan_verification_status
@@ -44,6 +47,14 @@ try {
         [$loan['loan_id'], $cid, $cid, $d, $t, $d, $t, $cust['branch_id']]
     );
     $reqId = (int)$db_class->getPdo()->lastInsertId();
+
+    if ($agreementId > 0) {
+        ff_ensure_loan_agreements_table($db_class);
+        $db_class->prepareAndExecute(
+            "UPDATE loan_agreements SET loan_request_id = ?, loan_id = ? WHERE agreement_id = ? AND customer_id = ?",
+            [$reqId, $loan['loan_id'], $agreementId, $cid]
+        );
+    }
 
     $db_class->prepareAndExecute("UPDATE loan SET loan_status = 'Requested' WHERE loan_id = ?", [$loan['loan_id']]);
     $db_class->commit();

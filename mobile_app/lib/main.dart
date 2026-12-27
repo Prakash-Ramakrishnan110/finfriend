@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'api_client.dart';
@@ -220,7 +222,11 @@ class _AuthScreenState extends State<AuthScreen> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         TextButton(
-                          onPressed: () => NativeLauncher.openUrl('https://devasena.fusionengine.in/privacy.html'),
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(builder: (_) => const PrivacyPolicyScreen()),
+                            );
+                          },
                           child: const Text('Privacy Policy', style: TextStyle(fontSize: 11, color: DevasenaColors.muted)),
                         ),
                         const Text('•', style: TextStyle(color: DevasenaColors.muted)),
@@ -843,6 +849,35 @@ class _PassbookShellState extends State<PassbookShell> {
               ],
             ),
           ),
+          if (loan == null) ...[
+            const SizedBox(height: 14),
+            ElevatedButton.icon(
+              onPressed: () async {
+                final done = await Navigator.of(context).push<bool>(
+                  MaterialPageRoute(
+                    builder: (_) => LoanAgreementSignScreen(
+                      initialTamil: _isTa,
+                      submitLoanAfterSign: true,
+                    ),
+                  ),
+                );
+                if (done == true) {
+                  _load();
+                }
+              },
+              icon: const Icon(Icons.draw_outlined, size: 18),
+              label: Text(
+                _isTa ? 'ஒப்பந்தத்தில் கையொப்பமிட்டு கடன் விண்ணப்பிக்கவும்' : 'Sign Agreement & Apply for ₹4,500 Loan',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: DevasenaColors.brandRed,
+                foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(48),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+          ],
           const SizedBox(height: 14),
           const Text('Repayment Schedule', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
           const SizedBox(height: 8),
@@ -1370,10 +1405,30 @@ class _PassbookShellState extends State<PassbookShell> {
               ),
               const Divider(height: 1),
               ListTile(
-                leading: const Icon(Icons.privacy_tip_outlined),
-                title: const Text('Privacy Policy'),
+                leading: const Icon(Icons.description_outlined),
+                title: Text(_isTa ? 'கடன் ஒப்பந்தம் & கையொப்பம்' : 'Loan Agreement & Signature'),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () => NativeLauncher.openUrl('https://devasena.fusionengine.in/privacy.html'),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => LoanAgreementSignScreen(
+                        initialTamil: _isTa,
+                        submitLoanAfterSign: false,
+                      ),
+                    ),
+                  );
+                },
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.privacy_tip_outlined),
+                title: Text(_isTa ? 'தனியுரிமைக் கொள்கை' : 'Privacy Policy'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => PrivacyPolicyScreen(initialTamil: _isTa)),
+                  );
+                },
               ),
               const Divider(height: 1),
               ListTile(
@@ -1389,7 +1444,7 @@ class _PassbookShellState extends State<PassbookShell> {
         ),
         const SizedBox(height: 12),
         const Center(
-          child: Text('Devasena Passbook v1.0.2', style: TextStyle(fontSize: 11, color: DevasenaColors.muted)),
+          child: Text('Devasena Passbook v1.0.6', style: TextStyle(fontSize: 11, color: DevasenaColors.muted)),
         ),
         const SizedBox(height: 16),
         ElevatedButton.icon(
@@ -1842,6 +1897,510 @@ class _ForceChangePasswordScreenState extends State<ForceChangePasswordScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class PrivacyPolicyScreen extends StatefulWidget {
+  final bool initialTamil;
+  const PrivacyPolicyScreen({super.key, this.initialTamil = false});
+
+  @override
+  State<PrivacyPolicyScreen> createState() => _PrivacyPolicyScreenState();
+}
+
+class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
+  late bool _isTa;
+
+  @override
+  void initState() {
+    super.initState();
+    _isTa = widget.initialTamil;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sections = _isTa
+        ? const [
+            ['1. நாங்கள் சேகரிக்கும் தகவல்கள்', 'கடன் சேவை மற்றும் KYC சரிபார்ப்பிற்காக உங்கள் பெயர், கைபேசி எண், முகவரி, ஆதார், பான், வங்கி கணக்கு விவரங்கள் மற்றும் கடன் ஒப்பந்த கையொப்பம் ஆகியவை சேகரிக்கப்படுகின்றன.'],
+            ['2. தகவல்கள் பயன்படுத்தப்படும் விதம்', 'உங்கள் தகவல்கள் கடன் விண்ணப்ப சரிபார்ப்பு, தவணை அட்டவணை, ரசீதுகள் மற்றும் SMS/WhatsApp/செயலி நினைவூட்டல்களை அனுப்ப மட்டுமே பயன்படுத்தப்படும்.'],
+            ['3. பாதுகாப்பு & தனியுரிமை', 'உங்கள் கடவுச்சொல் மற்றும் கையொப்பம் பாதுகாப்பாக சேமிக்கப்படுகின்றன. உங்கள் அனுமதியின்றி மூன்றாம் நபர்களுக்கு விற்கப்படாது.'],
+            ['4. உங்கள் உரிமைகள்', 'செயலியில் உள்ள More → Request Account Deletion அல்லது உங்கள் கிளை நிர்வாகி வழியாக கணக்கு நீக்கம் அல்லது திருத்தம் கோரலாம்.'],
+          ]
+        : const [
+            ['1. Information We Collect', 'We collect your name, mobile number, address, Aadhaar, PAN, bank account details, and digital loan agreement signature for KYC verification and loan servicing.'],
+            ['2. How We Use Your Data', 'Your information is used strictly to verify your identity, process loan requests, track repayments and receipts, and send payment reminders via SMS, WhatsApp, or app notifications.'],
+            ['3. Data Security & Storage', 'Passwords are encrypted and digital signatures are stored privately with integrity hashes. We never sell or share your personal data with unauthorized third parties.'],
+            ['4. Your Rights & Contact', 'You may request account updates or deletion anytime via More → Request Account Deletion or by contacting your Devasena branch office (7418132954).'],
+          ];
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_isTa ? 'தனியுரிமைக் கொள்கை' : 'Privacy Policy', style: const TextStyle(fontWeight: FontWeight.w800)),
+        actions: [
+          TextButton(
+            onPressed: () => setState(() => _isTa = !_isTa),
+            child: Text(_isTa ? 'English' : 'தமிழ்', style: const TextStyle(fontWeight: FontWeight.w800, color: DevasenaColors.brandRed)),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: DevasenaColors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: DevasenaColors.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _isTa ? 'தேவசேனா தனியுரிமைக் கொள்கை' : 'Devasena Privacy Policy',
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _isTa ? 'கடைசியாக புதுப்பிக்கப்பட்டது: டிசம்பர் 2026' : 'Last updated: December 2026',
+                  style: const TextStyle(fontSize: 12, color: DevasenaColors.muted),
+                ),
+                const Divider(height: 22),
+                for (final sec in sections) ...[
+                  Text(sec[0], style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 4),
+                  Text(sec[1], style: const TextStyle(fontSize: 13, height: 1.55, color: DevasenaColors.black)),
+                  const SizedBox(height: 14),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SignaturePainter extends CustomPainter {
+  final List<List<Offset>> strokes;
+  _SignaturePainter(this.strokes);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = const Color(0xFF111111)
+      ..strokeWidth = 2.8
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..style = PaintingStyle.stroke;
+
+    for (final stroke in strokes) {
+      if (stroke.length < 2) {
+        if (stroke.length == 1) {
+          canvas.drawCircle(stroke.first, 1.5, paint..style = PaintingStyle.fill);
+          paint.style = PaintingStyle.stroke;
+        }
+        continue;
+      }
+      final path = Path()..moveTo(stroke.first.dx, stroke.first.dy);
+      for (int i = 1; i < stroke.length; i++) {
+        path.lineTo(stroke[i].dx, stroke[i].dy);
+      }
+      canvas.drawPath(path, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SignaturePainter oldDelegate) => true;
+}
+
+class LoanAgreementSignScreen extends StatefulWidget {
+  final bool initialTamil;
+  final bool submitLoanAfterSign;
+  const LoanAgreementSignScreen({
+    super.key,
+    this.initialTamil = false,
+    this.submitLoanAfterSign = false,
+  });
+
+  @override
+  State<LoanAgreementSignScreen> createState() => _LoanAgreementSignScreenState();
+}
+
+class _LoanAgreementSignScreenState extends State<LoanAgreementSignScreen> {
+  late bool _isTa;
+  String _sigMode = 'draw'; // 'draw' | 'type'
+  bool _accepted = false;
+  bool _submitting = false;
+  String? _error;
+  final List<List<Offset>> _strokes = [];
+  final _typedSigCtrl = TextEditingController();
+
+  static const List<String> _defaultEn = [
+    '1. Loan Facility & Repayment: Principal amount ₹4,500.00 disbursed in 1 unit. Total repayment is ₹5,000.00 in 2 equal installments of ₹2,500.00 each, due on +14 days (1st installment) and +29 days (2nd installment) from the disbursement date.',
+    '2. Late Payment Fine: If any installment is not paid on or before its due date, a late fine of ₹70.00 per day applies from the day after the due date until paid.',
+    '3. Payment Modes: Payments may be made only to an authorized Devasena Field Agent (with receipt) or via the official UPI/payment option shown inside the Devasena Passbook app.',
+    '4. KYC & Data Consent: I confirm that my Aadhaar, PAN, bank account, and address details are true and correct, and I consent to Devasena storing and verifying them and sending repayment reminders via SMS, WhatsApp, or app notifications.',
+    '5. Default & Resolution: Any overdue balance remains legally payable. Both parties agree to resolve disputes amicably or under applicable Indian law.',
+  ];
+
+  static const List<String> _defaultTa = [
+    '1. கடன் விவரம் & திருப்பிச் செலுத்துதல்: கடன் தொகை ₹4,500.00. மொத்த திருப்பிச் செலுத்தும் தொகை ₹5,000.00 ஆகும்; இது கடன் வழங்கப்பட்ட தேதியிலிருந்து +14வது நாளில் ₹2,500.00 (முதல் தவணை) மற்றும் +29வது நாளில் ₹2,500.00 (இரண்டாம் தவணை) என 2 சம தவணைகளாகச் செலுத்தப்பட வேண்டும்.',
+    '2. தாமத அபராதம்: தவணைத் தேதியில் பணம் செலுத்தத் தவறினால், மறுநாள் முதல் செலுத்தும் நாள் வரை ஒரு நாளுக்கு ₹70.00 தாமத அபராதம் விதிக்கப்படும்.',
+    '3. செலுத்தும் முறை: அங்கீகரிக்கப்பட்ட தேவசேனா முகவர் வழியாக (ரசீதுடன்) அல்லது தேவசேனா பாஸ்புக் செயலியில் காட்டப்படும் அதிகாரப்பூர்வ UPI/ஆன்லைன் வழியாக மட்டுமே பணம் செலுத்த வேண்டும்.',
+    '4. KYC & தகவல் ஒப்புதல்: நான் வழங்கிய ஆதார், பான், வங்கி கணக்கு மற்றும் முகவரி விவரங்கள் அனைத்தும் உண்மையானவை என உறுதிப்படுத்துகிறேன். தவணை நினைவூட்டல்களை SMS, WhatsApp அல்லது செயலி மூலம் அனுப்ப சம்மதிக்கிறேன்.',
+    '5. தகராறு & தீர்வு: நிலுவைத் தொகையை சட்டப்படி திருப்பிச் செலுத்த ஒப்புக்கொள்கிறேன். எழும் பிரச்சினைகள் இந்திய சட்டத்திற்கு உட்பட்டு தீர்க்கப்படும்.',
+  ];
+
+  List<String> _clausesEn = _defaultEn;
+  List<String> _clausesTa = _defaultTa;
+  Map<String, dynamic>? _latestSigned;
+
+  @override
+  void initState() {
+    super.initState();
+    _isTa = widget.initialTamil;
+    _loadTemplate();
+  }
+
+  @override
+  void dispose() {
+    _typedSigCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadTemplate() async {
+    try {
+      final res = await ApiClient.get('agreement_template.php');
+      if (!mounted) return;
+      if (res['ok'] == true && res['agreement'] is Map) {
+        final ag = Map<String, dynamic>.from(res['agreement'] as Map);
+        setState(() {
+          if (ag['clauses_en'] is List) {
+            _clausesEn = (ag['clauses_en'] as List).map((e) => e.toString()).toList();
+          }
+          if (ag['clauses_ta'] is List) {
+            _clausesTa = (ag['clauses_ta'] as List).map((e) => e.toString()).toList();
+          }
+          if (res['latest_signed'] is Map) {
+            _latestSigned = Map<String, dynamic>.from(res['latest_signed'] as Map);
+          }
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<String> _renderSignaturePngBase64() async {
+    const double w = 600;
+    const double h = 220;
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder, const Rect.fromLTWH(0, 0, w, h));
+    canvas.drawRect(const Rect.fromLTWH(0, 0, w, h), Paint()..color = const Color(0xFFFFFFFF));
+
+    final paint = Paint()
+      ..color = const Color(0xFF111111)
+      ..strokeWidth = 4.0
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..style = PaintingStyle.stroke;
+
+    // Scale strokes from ~320x150 pad to 600x220 PNG
+    const double sx = w / 320.0;
+    const double sy = h / 150.0;
+    for (final stroke in _strokes) {
+      if (stroke.isEmpty) continue;
+      final path = Path()..moveTo(stroke.first.dx * sx, stroke.first.dy * sy);
+      for (int i = 1; i < stroke.length; i++) {
+        path.lineTo(stroke[i].dx * sx, stroke[i].dy * sy);
+      }
+      canvas.drawPath(path, paint);
+    }
+
+    final picture = recorder.endRecording();
+    final img = await picture.toImage(w.toInt(), h.toInt());
+    final byteData = await img.toByteData(format: ui.ImageByteFormat.png);
+    return base64Encode(byteData!.buffer.asUint8List());
+  }
+
+  Future<void> _submit() async {
+    if (!_accepted) {
+      setState(() => _error = _isTa ? 'ஒப்பந்தத்தை படித்து ஒப்புக்கொள்ளவும்.' : 'Please read and accept the Loan Agreement.');
+      return;
+    }
+    if (_sigMode == 'draw' && _strokes.isEmpty) {
+      setState(() => _error = _isTa ? 'தயவுசெய்து உங்கள் கையொப்பத்தை வரையவும்.' : 'Please draw your signature.');
+      return;
+    }
+    if (_sigMode == 'type' && _typedSigCtrl.text.trim().length < 2) {
+      setState(() => _error = _isTa ? 'உங்கள் முழு பெயரை தட்டச்சு செய்யவும்.' : 'Please type your full name as signature.');
+      return;
+    }
+
+    setState(() {
+      _error = null;
+      _submitting = true;
+    });
+
+    try {
+      String sigB64 = '';
+      if (_sigMode == 'draw') {
+        sigB64 = await _renderSignaturePngBase64();
+      }
+      final signRes = await ApiClient.post('sign_agreement.php', {
+        'accepted': true,
+        'language': _isTa ? 'ta' : 'en',
+        'signature_mode': _sigMode,
+        'typed_signature': _typedSigCtrl.text.trim(),
+        'signature_base64': sigB64,
+      });
+
+      if (signRes['ok'] != true) {
+        setState(() => _error = (signRes['error'] ?? 'Could not save signature.').toString());
+        return;
+      }
+
+      final agreementId = (signRes['agreement_id'] as num?)?.toInt() ?? 0;
+
+      if (widget.submitLoanAfterSign) {
+        final loanRes = await ApiClient.post('apply_loan.php', {'agreement_id': agreementId});
+        if (loanRes['ok'] != true) {
+          setState(() => _error = (loanRes['error'] ?? 'Agreement signed, but loan request failed.').toString());
+          return;
+        }
+      }
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.submitLoanAfterSign
+                ? (_isTa ? 'ஒப்பந்தம் கையொப்பமிடப்பட்டு கடன் விண்ணப்பம் அனுப்பப்பட்டது!' : 'Agreement signed & Loan Request submitted!')
+                : (_isTa ? 'ஒப்பந்தம் வெற்றிகரமாக கையொப்பமிடப்பட்டது!' : 'Agreement signed successfully!'),
+          ),
+        ),
+      );
+      Navigator.of(context).pop(true);
+    } catch (e) {
+      setState(() => _error = 'Network error: $e');
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final clauses = _isTa ? _clausesTa : _clausesEn;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_isTa ? 'கடன் ஒப்பந்தம்' : 'Loan Agreement', style: const TextStyle(fontWeight: FontWeight.w800)),
+        actions: [
+          TextButton(
+            onPressed: () => setState(() => _isTa = !_isTa),
+            child: Text(_isTa ? 'English' : 'தமிழ்', style: const TextStyle(fontWeight: FontWeight.w800, color: DevasenaColors.brandRed)),
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (_latestSigned != null)
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFDCFCE7),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                'Last signed: #${_latestSigned!['agreement_id']} on ${_latestSigned!['signed_at']}',
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: DevasenaColors.success),
+              ),
+            ),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: DevasenaColors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: DevasenaColors.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _isTa ? 'தேவசேனா கடன் ஒப்பந்தம் & முக்கிய விவரங்கள்' : 'Devasena Loan Agreement & Key Fact Statement',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: DevasenaColors.bg, borderRadius: BorderRadius.circular(10)),
+                  child: Text(
+                    _isTa
+                        ? 'கடன்: ₹4,500 | தவணைகள்: 2 × ₹2,500 (+14 & +29 நாட்கள்) | தாமத அபராதம்: ₹70/நாள்'
+                        : 'Loan: ₹4,500 | Installments: 2 × ₹2,500 (+14 & +29 days) | Late Fine: ₹70/day',
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                for (final c in clauses) ...[
+                  Text(c, style: const TextStyle(fontSize: 13, height: 1.55)),
+                  const SizedBox(height: 10),
+                ],
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => PrivacyPolicyScreen(initialTamil: _isTa)),
+                      );
+                    },
+                    icon: const Icon(Icons.privacy_tip_outlined, size: 16),
+                    label: Text(_isTa ? 'தனியுரிமைக் கொள்கையைப் படிக்க' : 'Read Privacy Policy (In-App)'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: DevasenaColors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: DevasenaColors.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(_isTa ? 'டிஜிட்டல் கையொப்பம்' : 'Digital Signature', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ChoiceChip(
+                        label: Center(child: Text(_isTa ? 'கையொப்பம் வரையவும்' : 'Draw Signature')),
+                        selected: _sigMode == 'draw',
+                        onSelected: (_) => setState(() => _sigMode = 'draw'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: ChoiceChip(
+                        label: Center(child: Text(_isTa ? 'பெயர் தட்டச்சு' : 'Type Signature')),
+                        selected: _sigMode == 'type',
+                        onSelected: (_) => setState(() => _sigMode = 'type'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (_sigMode == 'draw') ...[
+                  Container(
+                    height: 150,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFAFAFA),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: DevasenaColors.border),
+                    ),
+                    child: GestureDetector(
+                      onPanStart: (d) => setState(() => _strokes.add([d.localPosition])),
+                      onPanUpdate: (d) {
+                        setState(() {
+                          if (_strokes.isNotEmpty) {
+                            _strokes.last.add(d.localPosition);
+                          }
+                        });
+                      },
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: CustomPaint(
+                          painter: _SignaturePainter(_strokes),
+                          size: Size.infinite,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () => setState(() => _strokes.clear()),
+                      child: Text(_isTa ? 'அழி (Clear)' : 'Clear Signature'),
+                    ),
+                  ),
+                ] else ...[
+                  TextField(
+                    controller: _typedSigCtrl,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      labelText: _isTa ? 'உங்கள் முழு பெயரை தட்டச்சு செய்யவும்' : 'Type your full name',
+                      border: const OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFAFAFA),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: DevasenaColors.border),
+                    ),
+                    child: Text(
+                      _typedSigCtrl.text.trim().isEmpty ? (_isTa ? 'கையொப்ப மாதிரி' : 'Signature preview') : _typedSigCtrl.text.trim(),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 22,
+                        fontStyle: FontStyle.italic,
+                        fontWeight: FontWeight.w700,
+                        color: _typedSigCtrl.text.trim().isEmpty ? DevasenaColors.muted : DevasenaColors.black,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  value: _accepted,
+                  onChanged: (v) => setState(() => _accepted = v ?? false),
+                  title: Text(
+                    _isTa
+                        ? 'மேற்கண்ட விதிமுறைகளைப் படித்து முழுமையாக ஒப்புக்கொள்கிறேன்.'
+                        : 'I have read and agree to the Loan Agreement terms above.',
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                if (_error != null) ...[
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(color: const Color(0xFFFEE2E2), borderRadius: BorderRadius.circular(8)),
+                    child: Text(_error!, style: const TextStyle(color: DevasenaColors.danger, fontSize: 12, fontWeight: FontWeight.w600)),
+                  ),
+                ],
+                ElevatedButton(
+                  onPressed: _submitting ? null : _submit,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: DevasenaColors.brandRed,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size.fromHeight(48),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  child: _submitting
+                      ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : Text(
+                          widget.submitLoanAfterSign
+                              ? (_isTa ? 'கையொப்பமிட்டு கடன் விண்ணப்பிக்கவும்' : 'Sign & Submit Loan Request')
+                              : (_isTa ? 'கையொப்பத்தைச் சேமிக்கவும்' : 'Save Signed Agreement'),
+                          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
