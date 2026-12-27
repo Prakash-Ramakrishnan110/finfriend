@@ -37,6 +37,34 @@ if ($ag !== null && $ag['signature_mode'] === 'draw' && !empty($ag['signature_pa
 <!doctype html>
 <html lang="en" dir="ltr">
 <?php include("header.php"); ?>
+<style>
+@media print {
+  @page { size: A4; margin: 12mm; }
+  body.app, html { background: #ffffff !important; }
+  .ff-sidebar,
+  .ff-topbar-fixed,
+  .ff-bottom-nav,
+  .ff-section-tabs-wrap,
+  footer.footer,
+  .d-print-none {
+    display: none !important;
+  }
+  body.app .main-content.app-content {
+    margin-left: 0 !important;
+    padding: 0 !important;
+  }
+  body.app .main-content.app-content > .container-fluid {
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  .ff-card {
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+}
+</style>
 <body class="app sidebar-mini ltr light-mode">
 <div class="page">
   <div class="page-main">
