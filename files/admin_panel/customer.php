@@ -153,64 +153,78 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_customer_id'])
     }
 }
 
-if ($isSuperAdmin) {
-    $appRequests = $db_class->fetchAllPrepared(
-        "SELECT ar.*, d.name AS district_name, b.name AS branch_name
-         FROM account_requests ar
-         LEFT JOIN districts d ON d.district_id = ar.district_id
-         LEFT JOIN branch b ON b.branch_id = ar.branch_id
-         WHERE ar.status = 'pending'
-         ORDER BY ar.id DESC
-         LIMIT 50"
-    );
-} else {
-    [$arBrSql, $arBrParams] = ff_branch_scope_clause('ar.branch_id', false, $admin_district_branch_ids);
-    $appRequests = $db_class->fetchAllPrepared(
-        "SELECT ar.*, d.name AS district_name, b.name AS branch_name
-         FROM account_requests ar
-         LEFT JOIN districts d ON d.district_id = ar.district_id
-         LEFT JOIN branch b ON b.branch_id = ar.branch_id
-         WHERE ar.status = 'pending'
-           AND (
-             {$arBrSql}
-             OR (ar.branch_id = 0 AND ar.district_id = ?)
-             OR (ar.branch_id = 0 AND ar.district_id = 0)
-           )
-         ORDER BY ar.id DESC
-         LIMIT 50",
-        array_merge($arBrParams, [(int)$admin_district_id])
-    );
-}
-
 $q = trim((string)($_GET['q'] ?? ''));
 $kycFilter = (string)($_GET['kyc'] ?? 'all');
 
-[$custScopeSql, $params] = ff_branch_scope_clause('c.branch_id', $isSuperAdmin, $admin_district_branch_ids);
-$sql = "SELECT c.customer_id, c.name, c.mobileno, c.aadhar_card_no, c.performance_color,
-               c.aadhar_card_verification_status, c.pan_verification_status, c.bank_verification_status,
-               c.active_sts, c.agent_id, a.name AS agent_name
-        FROM customer c
-        LEFT JOIN agent a ON a.agent_id = c.agent_id
-        WHERE {$custScopeSql} AND c.deleted_at IS NULL";
-
-if ($kycFilter === 'pending') {
-    $sql .= " AND (c.aadhar_card_verification_status = 'N' OR c.pan_verification_status = 'N' OR c.bank_verification_status = 'N')";
-} elseif ($kycFilter === 'approved') {
-    $sql .= " AND c.aadhar_card_verification_status = 'Y' AND c.pan_verification_status = 'Y' AND c.bank_verification_status = 'Y'";
-} elseif ($kycFilter === 'rejected') {
-    $sql .= " AND (c.aadhar_card_verification_status = 'R' OR c.pan_verification_status = 'R' OR c.bank_verification_status = 'R')";
+$appRequests = [];
+if (in_array($kycFilter, ['all', 'app_requests'], true)) {
+    if ($isSuperAdmin) {
+        $appRequests = $db_class->fetchAllPrepared(
+            "SELECT ar.*, d.name AS district_name, b.name AS branch_name
+             FROM account_requests ar
+             LEFT JOIN districts d ON d.district_id = ar.district_id
+             LEFT JOIN branch b ON b.branch_id = ar.branch_id
+             WHERE ar.status = 'pending'
+             ORDER BY ar.id DESC
+             LIMIT 50"
+        );
+    } else {
+        [$arBrSql, $arBrParams] = ff_branch_scope_clause('ar.branch_id', false, $admin_district_branch_ids);
+        $appRequests = $db_class->fetchAllPrepared(
+            "SELECT ar.*, d.name AS district_name, b.name AS branch_name
+             FROM account_requests ar
+             LEFT JOIN districts d ON d.district_id = ar.district_id
+             LEFT JOIN branch b ON b.branch_id = ar.branch_id
+             WHERE ar.status = 'pending'
+               AND (
+                 {$arBrSql}
+                 OR (ar.branch_id = 0 AND ar.district_id = ?)
+                 OR (ar.branch_id = 0 AND ar.district_id = 0)
+               )
+             ORDER BY ar.id DESC
+             LIMIT 50",
+            array_merge($arBrParams, [(int)$admin_district_id])
+        );
+    }
+    if ($q !== '') {
+        $qLower = strtolower($q);
+        $appRequests = array_values(array_filter($appRequests, static function (array $ar) use ($qLower): bool {
+            return str_contains(strtolower((string)$ar['name']), $qLower)
+                || str_contains(strtolower((string)$ar['mobileno']), $qLower)
+                || str_contains(strtolower((string)$ar['aadhar_no']), $qLower);
+        }));
+    }
 }
 
-if ($q !== '') {
-    $sql .= " AND (c.name LIKE ? OR c.mobileno LIKE ? OR c.aadhar_card_no LIKE ?)";
-    $like = '%' . $q . '%';
-    $params[] = $like;
-    $params[] = $like;
-    $params[] = $like;
-}
+$customers = [];
+if ($kycFilter !== 'app_requests') {
+    [$custScopeSql, $params] = ff_branch_scope_clause('c.branch_id', $isSuperAdmin, $admin_district_branch_ids);
+    $sql = "SELECT c.customer_id, c.name, c.mobileno, c.aadhar_card_no, c.performance_color,
+                   c.aadhar_card_verification_status, c.pan_verification_status, c.bank_verification_status,
+                   c.active_sts, c.agent_id, a.name AS agent_name
+            FROM customer c
+            LEFT JOIN agent a ON a.agent_id = c.agent_id
+            WHERE {$custScopeSql} AND c.deleted_at IS NULL";
 
-$sql .= " ORDER BY c.customer_id DESC LIMIT 100";
-$customers = $db_class->fetchAllPrepared($sql, $params);
+    if ($kycFilter === 'pending') {
+        $sql .= " AND (c.aadhar_card_verification_status = 'N' OR c.pan_verification_status = 'N' OR c.bank_verification_status = 'N')";
+    } elseif ($kycFilter === 'approved') {
+        $sql .= " AND c.aadhar_card_verification_status = 'Y' AND c.pan_verification_status = 'Y' AND c.bank_verification_status = 'Y'";
+    } elseif ($kycFilter === 'rejected') {
+        $sql .= " AND (c.aadhar_card_verification_status = 'R' OR c.pan_verification_status = 'R' OR c.bank_verification_status = 'R')";
+    }
+
+    if ($q !== '') {
+        $sql .= " AND (c.name LIKE ? OR c.mobileno LIKE ? OR c.aadhar_card_no LIKE ?)";
+        $like = '%' . $q . '%';
+        $params[] = $like;
+        $params[] = $like;
+        $params[] = $like;
+    }
+
+    $sql .= " ORDER BY c.customer_id DESC LIMIT 100";
+    $customers = $db_class->fetchAllPrepared($sql, $params);
+}
 
 function ff_mask_aadhaar(string $aadhaar): string
 {
@@ -244,72 +258,12 @@ function ff_mask_aadhaar(string $aadhaar): string
           <div class="ff-state ff-state-danger" style="margin-bottom:14px;"><?= htmlspecialchars($reqErr) ?></div>
         <?php endif; ?>
 
-        <?php if (count($appRequests) > 0): ?>
-          <section class="ff-card" style="margin-bottom:16px; border-left:4px solid var(--ff-brand);">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-              <div>
-                <h2 style="margin:0; font-size:16px; font-weight:700; color:var(--ff-black);">New App Account Requests (<?= count($appRequests) ?>)</h2>
-                <div style="font-size:12px; color:var(--ff-muted);">Submitted from the Devasena Passbook app — call customer to verify KYC, then approve</div>
-              </div>
-            </div>
-            <div class="ff-table-wrap">
-              <table class="ff-table">
-                <thead>
-                  <tr><th>Req #</th><th>Name</th><th>District / Branch</th><th>Mobile</th><th>Aadhaar</th><th>PAN</th><th>Address / PIN</th><th>Actions</th></tr>
-                </thead>
-                <tbody>
-                  <?php foreach ($appRequests as $ar): ?>
-                    <tr>
-                      <td data-label="Req #"><strong>#REQ-<?= (int)$ar['id'] ?></strong></td>
-                      <td data-label="Name"><strong><?= htmlspecialchars((string)$ar['name']) ?></strong><?php if (!empty($ar['work'])): ?><div style="font-size:12px; color:var(--ff-muted);"><?= htmlspecialchars((string)$ar['work']) ?></div><?php endif; ?></td>
-                      <td data-label="District / Branch">
-                        <?php if (!empty($ar['district_name'])): ?>
-                          <strong><?= htmlspecialchars((string)$ar['district_name']) ?></strong>
-                          <?php if (!empty($ar['branch_name']) && $ar['branch_name'] !== $ar['district_name']): ?>
-                            <div style="font-size:12px; color:var(--ff-muted);"><?= htmlspecialchars((string)$ar['branch_name']) ?></div>
-                          <?php endif; ?>
-                        <?php else: ?>
-                          <span style="color:var(--ff-muted);">Unassigned</span>
-                        <?php endif; ?>
-                      </td>
-                      <td data-label="Mobile"><?= htmlspecialchars((string)$ar['mobileno']) ?></td>
-                      <td data-label="Aadhaar"><?= htmlspecialchars(ff_mask_aadhaar((string)$ar['aadhar_no'])) ?></td>
-                      <td data-label="PAN"><?= !empty($ar['pan_no']) ? htmlspecialchars((string)$ar['pan_no']) : '<span style="color:var(--ff-muted);">-</span>' ?></td>
-                      <td data-label="Address"><?= htmlspecialchars((string)$ar['address']) ?> (<?= htmlspecialchars((string)$ar['pincode']) ?>)</td>
-                      <td data-label="Actions">
-                        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-                          <form method="post" action="" style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-                            <?= ff_csrf_field() ?>
-                            <input type="hidden" name="req_id" value="<?= (int)$ar['id'] ?>">
-                            <input type="hidden" name="req_action" value="approve">
-                            <select name="agent_id" class="form-select" style="width:auto; min-width:140px; min-height:32px; font-size:12px;" required>
-                              <option value="">-- Assign Agent --</option>
-                              <?php foreach ($branchAgents as $ag): ?>
-                                <option value="<?= (int)$ag['agent_id'] ?>"><?= htmlspecialchars((string)$ag['name']) ?></option>
-                              <?php endforeach; ?>
-                            </select>
-                            <button type="submit" class="ff-btn ff-btn-success" style="min-height:32px; padding:4px 10px; font-size:12px;">Approve &amp; Create</button>
-                          </form>
-                          <form method="post" action="" style="display:inline;">
-                            <?= ff_csrf_field() ?>
-                            <input type="hidden" name="req_id" value="<?= (int)$ar['id'] ?>">
-                            <input type="hidden" name="req_action" value="reject">
-                            <button type="submit" class="ff-btn ff-btn-outline" style="min-height:32px; padding:4px 10px; font-size:12px; color:var(--ff-danger);">Reject</button>
-                          </form>
-                        </div>
-                      </td>
-                    </tr>
-                  <?php endforeach; ?>
-                </tbody>
-              </table>
-            </div>
-          </section>
-        <?php endif; ?>
-
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
           <div>
             <h1 style="margin:0; font-size:20px; font-weight:700; color:var(--ff-black);">Customers &amp; KYC</h1>
-            <div style="font-size:13px; color:var(--ff-muted);">Showing <?= count($customers) ?> customer(s) in branch</div>
+            <div style="font-size:13px; color:var(--ff-muted);">
+              Showing <?= count($customers) ?> customer(s)<?php if (count($appRequests) > 0): ?> &middot; <strong><?= count($appRequests) ?> pending app request(s)</strong><?php endif; ?>
+            </div>
           </div>
           <a href="add-customer.php" class="ff-btn ff-btn-brand">+ Add Customer</a>
         </div>
@@ -317,8 +271,9 @@ function ff_mask_aadhaar(string $aadhaar): string
         <section class="ff-card" style="margin-bottom:16px;">
           <form method="get" action="" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
             <input type="text" name="q" value="<?= htmlspecialchars($q) ?>" placeholder="Search name, mobile, or Aadhaar..." class="form-control" style="flex:1; min-width:200px;">
-            <select name="kyc" class="form-select" style="width:auto; min-width:160px;">
-              <option value="all" <?= $kycFilter === 'all' ? 'selected' : '' ?>>All KYC Status</option>
+            <select name="kyc" class="form-select" style="width:auto; min-width:170px;">
+              <option value="all" <?= $kycFilter === 'all' ? 'selected' : '' ?>>All Status</option>
+              <option value="app_requests" <?= $kycFilter === 'app_requests' ? 'selected' : '' ?>>App Requests (New)</option>
               <option value="pending" <?= $kycFilter === 'pending' ? 'selected' : '' ?>>Pending KYC</option>
               <option value="approved" <?= $kycFilter === 'approved' ? 'selected' : '' ?>>Approved KYC</option>
               <option value="rejected" <?= $kycFilter === 'rejected' ? 'selected' : '' ?>>Rejected KYC</option>
@@ -331,8 +286,8 @@ function ff_mask_aadhaar(string $aadhaar): string
         </section>
 
         <section class="ff-card">
-          <?php if (count($customers) === 0): ?>
-            <div class="ff-state ff-state-empty">No customers match your filter.</div>
+          <?php if (count($customers) === 0 && count($appRequests) === 0): ?>
+            <div class="ff-state ff-state-empty">No customers or app requests match your filter.</div>
           <?php else: ?>
             <div class="ff-table-wrap">
               <table class="ff-table">
@@ -340,6 +295,47 @@ function ff_mask_aadhaar(string $aadhaar): string
                   <tr><th>#</th><th>Customer</th><th>Agent</th><th>Mobile</th><th>Aadhaar</th><th>KYC Status</th><th>Actions</th></tr>
                 </thead>
                 <tbody>
+                  <?php foreach ($appRequests as $ar): ?>
+                    <tr style="background:rgba(220,38,38,0.03);">
+                      <td data-label="#"><strong>#REQ-<?= (int)$ar['id'] ?></strong></td>
+                      <td data-label="Customer">
+                        <strong><?= htmlspecialchars((string)$ar['name']) ?></strong>
+                        <div style="font-size:12px; color:var(--ff-muted);">
+                          <?php if (!empty($ar['district_name'])): ?>
+                            <?= htmlspecialchars((string)$ar['district_name']) ?><?php if (!empty($ar['branch_name']) && $ar['branch_name'] !== $ar['district_name']): ?> (<?= htmlspecialchars((string)$ar['branch_name']) ?>)<?php endif; ?> &middot;
+                          <?php endif; ?>
+                          <?= htmlspecialchars((string)$ar['address']) ?> (<?= htmlspecialchars((string)$ar['pincode']) ?>)
+                        </div>
+                      </td>
+                      <td data-label="Agent">
+                        <select name="agent_id" form="approveReqForm<?= (int)$ar['id'] ?>" class="form-select" style="width:auto; min-width:140px; min-height:30px; font-size:12px;" required>
+                          <option value="">-- Assign Agent --</option>
+                          <?php foreach ($branchAgents as $ag): ?>
+                            <option value="<?= (int)$ag['agent_id'] ?>"><?= htmlspecialchars((string)$ag['name']) ?></option>
+                          <?php endforeach; ?>
+                        </select>
+                      </td>
+                      <td data-label="Mobile"><?= htmlspecialchars((string)$ar['mobileno']) ?></td>
+                      <td data-label="Aadhaar"><?= htmlspecialchars(ff_mask_aadhaar((string)$ar['aadhar_no'])) ?></td>
+                      <td data-label="KYC Status"><span class="ff-badge ff-badge-warning">App Request</span></td>
+                      <td data-label="Actions">
+                        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                          <form id="approveReqForm<?= (int)$ar['id'] ?>" method="post" action="" style="display:inline;">
+                            <?= ff_csrf_field() ?>
+                            <input type="hidden" name="req_id" value="<?= (int)$ar['id'] ?>">
+                            <input type="hidden" name="req_action" value="approve">
+                            <button type="submit" class="ff-btn ff-btn-success" style="min-height:34px; padding:4px 10px; font-size:13px;">Approve &amp; Create</button>
+                          </form>
+                          <form method="post" action="" style="display:inline;">
+                            <?= ff_csrf_field() ?>
+                            <input type="hidden" name="req_id" value="<?= (int)$ar['id'] ?>">
+                            <input type="hidden" name="req_action" value="reject">
+                            <button type="submit" class="ff-btn ff-btn-outline" style="min-height:34px; padding:4px 10px; font-size:13px; color:var(--ff-danger);">Reject</button>
+                          </form>
+                        </div>
+                      </td>
+                    </tr>
+                  <?php endforeach; ?>
                   <?php foreach ($customers as $idx => $c):
                       $aSts = $c['aadhar_card_verification_status'];
                       $pSts = $c['pan_verification_status'];
