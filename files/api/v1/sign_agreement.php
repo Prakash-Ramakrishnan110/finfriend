@@ -28,6 +28,7 @@ if ($cust === null) {
 
 $relPath = '';
 $sigHash = '';
+$sigDataStore = '';
 
 if ($mode === 'type') {
     if (mb_strlen($typedSig) < 2) {
@@ -55,10 +56,10 @@ if ($mode === 'type') {
     }
     $fileName = 'sig_' . $cid . '_' . date('YmdHis') . '_' . bin2hex(random_bytes(4)) . '.png';
     $absPath = $dir . '/' . $fileName;
-    if (file_put_contents($absPath, $raw) === false) {
-        ff_json_out(['ok' => false, 'error' => 'Failed to save signature. Please try again.'], 500);
+    if (file_put_contents($absPath, $raw) !== false) {
+        $relPath = 'uploads/signatures/' . $fileName;
     }
-    $relPath = 'uploads/signatures/' . $fileName;
+    $sigDataStore = base64_encode($raw);
     $sigHash = hash('sha256', $raw);
 }
 
@@ -70,9 +71,9 @@ $ua = substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 250);
 $db_class->prepareAndExecute(
     "INSERT INTO loan_agreements (
         customer_id, branch_id, agreement_version, language, signature_mode,
-        typed_signature, signature_path, signature_hash, agreement_text_hash,
+        typed_signature, signature_path, signature_data, signature_hash, agreement_text_hash,
         signed_at, ip_address, user_agent
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     [
         $cid,
         (int)$cust['branch_id'],
@@ -81,6 +82,7 @@ $db_class->prepareAndExecute(
         $mode,
         $typedSig,
         $relPath,
+        $sigDataStore,
         $sigHash,
         $tpl['text_hash'],
         $now,

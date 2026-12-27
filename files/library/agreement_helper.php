@@ -19,6 +19,7 @@ function ff_ensure_loan_agreements_table(DatabaseClass $db): void
             signature_mode VARCHAR(16) NOT NULL DEFAULT 'draw',
             typed_signature VARCHAR(150) NOT NULL DEFAULT '',
             signature_path VARCHAR(255) NOT NULL DEFAULT '',
+            signature_data LONGTEXT NULL,
             signature_hash CHAR(64) NOT NULL DEFAULT '',
             agreement_text_hash CHAR(64) NOT NULL DEFAULT '',
             signed_at DATETIME NOT NULL,
@@ -29,6 +30,10 @@ function ff_ensure_loan_agreements_table(DatabaseClass $db): void
             KEY idx_la_loan_req (loan_request_id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
     );
+    try {
+        $db->prepareAndExecute("ALTER TABLE loan_agreements ADD COLUMN signature_data LONGTEXT NULL AFTER signature_path");
+    } catch (Throwable $e) {
+    }
 }
 
 function ff_get_bilingual_agreement(): array

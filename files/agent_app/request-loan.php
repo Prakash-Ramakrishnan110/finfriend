@@ -32,6 +32,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if ($customer_idErr === '' && $formErr === '') {
         $relPath = '';
         $sigHash = '';
+        $sigDataStore = '';
         if ($sigMode === 'type') {
             $sigHash = hash('sha256', 'type:' . $typedSig);
         } else {
@@ -47,12 +48,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     mkdir($dir, 0755, true);
                 }
                 $fileName = 'sig_' . (int)$customer_id . '_' . date('YmdHis') . '_' . bin2hex(random_bytes(4)) . '.png';
-                if (file_put_contents($dir . '/' . $fileName, $rawPng) === false) {
-                    $formErr = "Could not save signature file.";
-                } else {
+                if (file_put_contents($dir . '/' . $fileName, $rawPng) !== false) {
                     $relPath = 'uploads/signatures/' . $fileName;
-                    $sigHash = hash('sha256', $rawPng);
                 }
+                $sigDataStore = base64_encode($rawPng);
+                $sigHash = hash('sha256', $rawPng);
             }
         }
     }
@@ -97,12 +97,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     $db_class->prepareAndExecute(
                         "INSERT INTO loan_agreements (
                             customer_id, loan_request_id, loan_id, branch_id, agreement_version, language,
-                            signature_mode, typed_signature, signature_path, signature_hash, agreement_text_hash,
+                            signature_mode, typed_signature, signature_path, signature_data, signature_hash, agreement_text_hash,
                             signed_at, ip_address, user_agent
-                         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                         [
                             (int)$customer_id, $newLrid, $loan_id, $agent_branch_id, $agreementTpl['version'], $sigLang,
-                            $sigMode, $typedSig, $relPath, $sigHash, $agreementTpl['text_hash'],
+                            $sigMode, $typedSig, $relPath, $sigDataStore, $sigHash, $agreementTpl['text_hash'],
                             $signedAt, (string)($_SERVER['REMOTE_ADDR'] ?? ''), substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 250)
                         ]
                     );
