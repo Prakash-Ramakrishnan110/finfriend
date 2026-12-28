@@ -93,11 +93,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             ff_save_kyc_draft($db_class, $draftRole, $draftOwner, $currentStep, $v);
         } elseif ($postedStep === 4 && $action === 'submit') {
             $dup = $db_class->fetchOnePrepared(
-                "SELECT customer_id FROM customer WHERE mobileno = ? AND deleted_at IS NULL LIMIT 1",
+                "SELECT customer_id, name FROM customer WHERE mobileno = ? AND deleted_at IS NULL LIMIT 1",
                 [$v['mobileno']]
             );
             if ($dup) {
-                $formErr = "A customer with mobile number " . htmlspecialchars($v['mobileno']) . " already exists.";
+                $dupName = trim((string)($dup['name'] ?? 'an existing customer'));
+                $formErr = "Mobile " . htmlspecialchars($v['mobileno']) . " is already registered to " . htmlspecialchars($dupName) . ". Please use a different mobile number.";
                 $currentStep = 1;
             } else {
                 $timezone = new DateTimeZone("Asia/Kolkata");

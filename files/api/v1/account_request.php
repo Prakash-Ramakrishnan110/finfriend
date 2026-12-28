@@ -74,6 +74,22 @@ if ($name === '' || strlen($mobile) !== 10 || strlen($aadhar) !== 12 || $address
     ff_json_out(['ok' => false, 'error' => 'Please enter Full Name, 10-digit Mobile, 12-digit Aadhaar Number, Address, and 6-digit PIN Code.'], 422);
 }
 
+$dupCust = $db_class->fetchOnePrepared(
+    "SELECT customer_id FROM customer WHERE mobileno = ? AND deleted_at IS NULL LIMIT 1",
+    [$mobile]
+);
+if ($dupCust !== null) {
+    ff_json_out(['ok' => false, 'error' => "Mobile {$mobile} is already registered. Please sign in on the app or contact your branch office."], 409);
+}
+
+$dupReq = $db_class->fetchOnePrepared(
+    "SELECT id FROM account_requests WHERE mobileno = ? AND status = 'pending' LIMIT 1",
+    [$mobile]
+);
+if ($dupReq !== null) {
+    ff_json_out(['ok' => false, 'error' => "An account request for mobile {$mobile} is already pending approval. Our branch team will contact you shortly."], 409);
+}
+
 $db_class->prepareAndExecute(
     "INSERT INTO account_requests (name, mobileno, whatsapp_no, email_id, aadhar_no, pan_no, address, pincode, work, district_id, branch_id, signup_lat, signup_lng, status)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')",

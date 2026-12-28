@@ -63,9 +63,10 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         if (strlen($data['mobileno']) !== 10 || $data['address'] === '' || strlen($data['pincode']) !== 6) {
             $err = "Please enter a 10-digit Mobile Number, Address, and 6-digit PIN Code.";
         } else {
-            $dup = $db_class->fetchOnePrepared("SELECT customer_id FROM customer WHERE mobileno = ? LIMIT 1", [$data['mobileno']]);
+            $dup = $db_class->fetchOnePrepared("SELECT customer_id, name FROM customer WHERE mobileno = ? AND deleted_at IS NULL LIMIT 1", [$data['mobileno']]);
             if ($dup !== null) {
-                $err = "A customer with this Mobile Number already exists.";
+                $dupName = trim((string)($dup['name'] ?? 'an existing customer'));
+                $err = "Mobile {$data['mobileno']} is already registered to {$dupName}. Please use a different mobile number.";
             } else {
                 ff_save_kyc_draft($db_class, 'admin', (int)$uid, 3, $data);
                 header("Location: add-customer.php?step=3");
