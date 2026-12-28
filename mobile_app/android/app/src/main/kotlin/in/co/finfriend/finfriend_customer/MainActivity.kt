@@ -22,21 +22,16 @@ class MainActivity : FlutterActivity() {
 
     private fun createDevasenaNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channelId = "devasena_alerts_v1"
+            val channelId = "devasena_default_v2"
             val name = "Devasena Alerts"
             val descriptionText = "Loan updates, payment receipts, and support replies"
             val importance = NotificationManager.IMPORTANCE_HIGH
-            val soundUri = Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${packageName}/raw/devasena_chime")
-            val audioAttrs = AudioAttributes.Builder()
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-                .build()
             val notifChannel = NotificationChannel(channelId, name, importance).apply {
                 description = descriptionText
-                setSound(soundUri, audioAttrs)
                 enableVibration(true)
             }
             val manager = getSystemService(NotificationManager::class.java)
+            manager?.deleteNotificationChannel("devasena_alerts_v1")
             manager?.createNotificationChannel(notifChannel)
         }
     }

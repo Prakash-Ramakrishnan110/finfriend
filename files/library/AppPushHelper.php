@@ -193,8 +193,8 @@ class AppPushHelper
                     'android' => [
                         'priority' => 'HIGH',
                         'notification' => [
-                            'channel_id' => 'devasena_alerts_v1',
-                            'sound' => 'devasena_chime',
+                            'channel_id' => 'devasena_default_v2',
+                            'sound' => 'default',
                         ],
                     ],
                 ],
