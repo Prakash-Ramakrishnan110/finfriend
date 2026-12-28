@@ -213,65 +213,69 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['request_loan_cid'])) 
                 } elseif ($agentRow === null) {
                     $reqErr = "Please select a valid active Agent in your district before approving.";
                 } else {
-                    $tz = new DateTimeZone('Asia/Kolkata');
-                    $now = new DateTime('now', $tz);
-                    $tempPwd = bin2hex(random_bytes(6));
-                    $pwdHash = DatabaseClass::hashPassword($tempPwd);
-                    $agentId = (int)$agentRow['agent_id'];
-                    $targetBranchId = (int)$agentRow['branch_id'];
+                    try {
+                        $tz = new DateTimeZone('Asia/Kolkata');
+                        $now = new DateTime('now', $tz);
+                        $tempPwd = bin2hex(random_bytes(6));
+                        $pwdHash = DatabaseClass::hashPassword($tempPwd);
+                        $agentId = (int)$agentRow['agent_id'];
+                        $targetBranchId = (int)$agentRow['branch_id'];
 
-                    $db_class->prepareAndExecute(
-                        "INSERT INTO customer (company_id, company_name, name, mobileno, whatsapp_no, email_id, address, pincode, dob, password, must_change_password, original_password, profile_photo, bank_name, bank_ac_no, bank_ifsc_code, upi_id, bank_proof, bank_verification_status, pan_card_no, pan_proof, pan_verification_status, aadhar_card_no, aadhar_card_proof, aadhar_card_verification_status, latitude, longitude, active_sts, performance_color, created_date, created_time, created_by, created_by_id, edited_date, edited_time, edited_by, edited_by_id, last_login_date, last_login_time, agent_id, otp, work, nominee, cibil_score, alternative_mn, nominee_aadhar_image, current_address, current_pincode, prime, branch_id, google_map_link)
-                         VALUES (1, 'Devasena', ?, ?, ?, ?, ?, ?, '', ?, 1, '', '', '', '', '', '', '', 'N', ?, '', 'N', ?, '', 'N', '', '', 'Y', '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, '', 0, '', '', '', '', 'N', ?, '')",
-                        [
-                            (string)$reqRow['name'],
-                            $mob,
-                            (string)$reqRow['whatsapp_no'],
-                            (string)$reqRow['email_id'],
-                            (string)$reqRow['address'],
-                            (string)$reqRow['pincode'],
-                            $pwdHash,
-                            (string)$reqRow['pan_no'],
-                            (string)$reqRow['aadhar_no'],
-                            $now->format('Y-m-d'),
-                            $now->format('H:i:s'),
-                            $utype,
-                            $uid,
-                            $now->format('Y-m-d'),
-                            $now->format('H:i:s'),
-                            $utype,
-                            $uid,
-                            $now->format('Y-m-d'),
-                            $now->format('H:i:s'),
-                            $agentId,
-                            (string)$reqRow['work'],
-                            $targetBranchId,
-                        ]
-                    );
-                    $newCid = (int)$db_class->getPdo()->lastInsertId();
-                    if (!empty($reqRow['signup_lat']) && !empty($reqRow['signup_lng'])) {
                         $db_class->prepareAndExecute(
-                            "UPDATE customer SET signup_lat = ?, signup_lng = ? WHERE customer_id = ?",
-                            [(string)$reqRow['signup_lat'], (string)$reqRow['signup_lng'], $newCid]
+                            "INSERT INTO customer (company_id, company_name, name, mobileno, whatsapp_no, email_id, address, pincode, dob, password, must_change_password, original_password, profile_photo, bank_name, bank_ac_no, bank_ifsc_code, upi_id, bank_proof, bank_verification_status, pan_card_no, pan_proof, pan_verification_status, aadhar_card_no, aadhar_card_proof, aadhar_card_verification_status, latitude, longitude, active_sts, performance_color, created_date, created_time, created_by, created_by_id, edited_date, edited_time, edited_by, edited_by_id, last_login_date, last_login_time, agent_id, otp, work, nominee, cibil_score, alternative_mn, nominee_aadhar_image, current_address, current_pincode, prime, branch_id, google_map_link)
+                             VALUES (1, 'Devasena', ?, ?, ?, ?, ?, ?, '', ?, 1, '', '', '', '', '', '', '', 'N', ?, '', 'N', ?, '', 'N', '', '', 'Y', '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, '', 0, '', '', '', '', 'N', ?, '')",
+                            [
+                                (string)$reqRow['name'],
+                                $mob,
+                                (string)$reqRow['whatsapp_no'],
+                                (string)$reqRow['email_id'],
+                                (string)$reqRow['address'],
+                                (string)$reqRow['pincode'],
+                                $pwdHash,
+                                (string)$reqRow['pan_no'],
+                                (string)$reqRow['aadhar_no'],
+                                $now->format('Y-m-d'),
+                                $now->format('H:i:s'),
+                                $utype,
+                                $uid,
+                                $now->format('Y-m-d'),
+                                $now->format('H:i:s'),
+                                $utype,
+                                $uid,
+                                $now->format('Y-m-d'),
+                                $now->format('H:i:s'),
+                                $agentId,
+                                (string)$reqRow['work'],
+                                $targetBranchId,
+                            ]
                         );
+                        $newCid = (int)$db_class->getPdo()->lastInsertId();
+                        if (!empty($reqRow['signup_lat']) && !empty($reqRow['signup_lng'])) {
+                            $db_class->prepareAndExecute(
+                                "UPDATE customer SET signup_lat = ?, signup_lng = ? WHERE customer_id = ?",
+                                [(string)$reqRow['signup_lat'], (string)$reqRow['signup_lng'], $newCid]
+                            );
+                        }
+                        $db_class->prepareAndExecute("UPDATE account_requests SET status = 'approved' WHERE id = ?", [$reqId]);
+                        ff_audit_log($db_class, $utype, $uid, 'account_request_approved', 'customer', $newCid, ['req_id' => $reqId, 'agent_id' => $agentId, 'branch_id' => $targetBranchId, 'must_change_password' => 1]);
+                        $emRes = AppPushHelper::notifyCustomer(
+                            $db_class,
+                            $newCid,
+                            'Welcome to Devasena — Account Activated',
+                            "Your Devasena Passbook account is ready.\nUsername (Mobile): {$mob}\nTemporary Password: {$tempPwd}\nPlease sign in on the Devasena Android app and set your new password.",
+                            'account',
+                            true
+                        );
+                        $emStatus = !empty($emRes['email_ok'])
+                            ? 'Welcome email sent.'
+                            : 'Email NOT sent: ' . htmlspecialchars((string)($emRes['email_error'] ?? 'unknown error'));
+                        $reqNotice = "Customer account created for <strong>" . htmlspecialchars((string)$reqRow['name']) . "</strong> &mdash; "
+                            . "App Username (Mobile): <code>" . htmlspecialchars($mob) . "</code> | "
+                            . "Temporary Password: <code>" . htmlspecialchars($tempPwd) . "</code> "
+                            . "(Assigned to Agent #$agentId. {$emStatus})";
+                    } catch (Throwable $e) {
+                        $reqErr = 'Could not approve request: ' . $e->getMessage();
                     }
-                    $db_class->prepareAndExecute("UPDATE account_requests SET status = 'approved' WHERE id = ?", [$reqId]);
-                    ff_audit_log($db_class, $utype, $uid, 'account_request_approved', 'customer', $newCid, ['req_id' => $reqId, 'agent_id' => $agentId, 'branch_id' => $targetBranchId, 'must_change_password' => 1]);
-                    $emRes = AppPushHelper::notifyCustomer(
-                        $db_class,
-                        $newCid,
-                        'Welcome to Devasena — Account Activated',
-                        "Your Devasena Passbook account is ready.\nUsername (Mobile): {$mob}\nTemporary Password: {$tempPwd}\nPlease sign in on the Devasena Android app and set your new password.",
-                        'account',
-                        true
-                    );
-                    $emStatus = !empty($emRes['email_ok'])
-                        ? 'Welcome email sent.'
-                        : 'Email NOT sent: ' . htmlspecialchars((string)($emRes['email_error'] ?? 'unknown error'));
-                    $reqNotice = "Customer account created for <strong>" . htmlspecialchars((string)$reqRow['name']) . "</strong> &mdash; "
-                        . "App Username (Mobile): <code>" . htmlspecialchars($mob) . "</code> | "
-                        . "Temporary Password: <code>" . htmlspecialchars($tempPwd) . "</code> "
-                        . "(Assigned to Agent #$agentId. {$emStatus})";
                 }
             }
         }
@@ -447,7 +451,7 @@ function ff_mask_aadhaar(string $aadhaar): string
                         </div>
                       </td>
                       <td data-label="Agent">
-                        <select id="agentSel<?= (int)$ar['id'] ?>" name="agent_id" form="approveReqForm<?= (int)$ar['id'] ?>" class="form-select" style="width:100%; min-height:34px; font-size:12px;">
+                        <select id="agentSel<?= (int)$ar['id'] ?>" class="form-select" style="width:100%; min-height:34px; font-size:12px;">
                           <option value="">-- Assign Agent --</option>
                           <?php foreach ($branchAgents as $ag): ?>
                             <option value="<?= (int)$ag['agent_id'] ?>"><?= htmlspecialchars((string)$ag['name']) ?></option>
@@ -457,10 +461,11 @@ function ff_mask_aadhaar(string $aadhaar): string
                       <td data-label="Status"><span class="ff-badge ff-badge-warning">New App Request</span></td>
                       <td data-label="Actions">
                         <div style="display:flex; gap:6px; flex-wrap:nowrap; align-items:center;">
-                          <form id="approveReqForm<?= (int)$ar['id'] ?>" method="post" action="" style="display:inline;" onsubmit="var s=document.getElementById('agentSel<?= (int)$ar['id'] ?>'); if(!s || !s.value){ alert('Please select an Agent first before approving.'); if(s) s.focus(); return false; } return true;">
+                          <form id="approveReqForm<?= (int)$ar['id'] ?>" method="post" action="" style="display:inline;" onsubmit="var s=document.getElementById('agentSel<?= (int)$ar['id'] ?>'); if(!s || !s.value){ alert('Please select an Agent first before approving.'); if(s) s.focus(); return false; } document.getElementById('hiddenAgent<?= (int)$ar['id'] ?>').value=s.value; return true;">
                             <?= ff_csrf_field() ?>
                             <input type="hidden" name="req_id" value="<?= (int)$ar['id'] ?>">
                             <input type="hidden" name="req_action" value="approve">
+                            <input type="hidden" name="agent_id" id="hiddenAgent<?= (int)$ar['id'] ?>" value="">
                             <button type="submit" class="ff-btn ff-btn-success" style="min-height:34px; padding:4px 10px; font-size:12px; white-space:nowrap;">Approve</button>
                           </form>
                           <form method="post" action="" style="display:inline;">
