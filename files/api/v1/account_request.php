@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/_bootstrap.php';
+require_once __DIR__ . '/../../library/field_visit_helper.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     ff_json_out(['ok' => false, 'error' => 'Method not allowed'], 405);
@@ -40,6 +41,7 @@ try {
     $db_class->prepareAndExecute("ALTER TABLE account_requests ADD COLUMN branch_id INT NOT NULL DEFAULT 0 AFTER district_id");
 } catch (Throwable $e) {
 }
+ff_ensure_field_visits_schema($db_class);
 
 $in = ff_json_input();
 $name = trim((string)($in['name'] ?? ''));
@@ -53,6 +55,8 @@ $pincode = preg_replace('/\D+/', '', (string)($in['pincode'] ?? ''));
 $work = trim((string)($in['work'] ?? ''));
 $districtId = (int)($in['district_id'] ?? 0);
 $branchId = (int)($in['branch_id'] ?? 0);
+$signupLat = (isset($in['signup_lat']) && is_numeric($in['signup_lat'])) ? trim((string)$in['signup_lat']) : '';
+$signupLng = (isset($in['signup_lng']) && is_numeric($in['signup_lng'])) ? trim((string)$in['signup_lng']) : '';
 
 if ($branchId > 0 && $districtId <= 0) {
     $bRow = $db_class->fetchOnePrepared("SELECT district_id FROM branch WHERE branch_id = ? LIMIT 1", [$branchId]);
@@ -71,9 +75,9 @@ if ($name === '' || strlen($mobile) !== 10 || strlen($aadhar) !== 12 || $address
 }
 
 $db_class->prepareAndExecute(
-    "INSERT INTO account_requests (name, mobileno, whatsapp_no, email_id, aadhar_no, pan_no, address, pincode, work, district_id, branch_id, status)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')",
-    [$name, $mobile, $whatsapp !== '' ? $whatsapp : $mobile, $email, $aadhar, $pan, $address, $pincode, $work, $districtId, $branchId]
+    "INSERT INTO account_requests (name, mobileno, whatsapp_no, email_id, aadhar_no, pan_no, address, pincode, work, district_id, branch_id, signup_lat, signup_lng, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')",
+    [$name, $mobile, $whatsapp !== '' ? $whatsapp : $mobile, $email, $aadhar, $pan, $address, $pincode, $work, $districtId, $branchId, $signupLat, $signupLng]
 );
 
 $reqId = (int)$db_class->getPdo()->lastInsertId();

@@ -29,12 +29,27 @@ Future<void> main() async {
 class AppPushState {
   static bool registered = false;
   static const MethodChannel _notifyChannel = MethodChannel('devasena/notify');
+  static const MethodChannel _locationChannel = MethodChannel('devasena/location');
 
   static Future<void> showTopBar(String title, String body) async {
     if (kIsWeb) return;
     try {
       await _notifyChannel.invokeMethod('show', {'title': title, 'body': body});
     } catch (_) {}
+  }
+
+  static Future<Map<String, double>?> getOptionalLocation() async {
+    if (kIsWeb) return null;
+    try {
+      final res = await _locationChannel.invokeMethod('getLocation');
+      if (res is Map && res['lat'] != null && res['lng'] != null) {
+        return {
+          'lat': (res['lat'] as num).toDouble(),
+          'lng': (res['lng'] as num).toDouble(),
+        };
+      }
+    } catch (_) {}
+    return null;
   }
 }
 
@@ -1620,7 +1635,7 @@ class _PassbookShellState extends State<PassbookShell> {
         ),
         const SizedBox(height: 12),
         const Center(
-          child: Text('Devasena Passbook v1.0.16', style: TextStyle(fontSize: 11, color: DevasenaColors.muted)),
+          child: Text('Devasena Passbook v1.0.17', style: TextStyle(fontSize: 11, color: DevasenaColors.muted)),
         ),
         const SizedBox(height: 16),
         ElevatedButton.icon(
@@ -1780,6 +1795,7 @@ class _AccountRequestScreenState extends State<AccountRequestScreen> {
     }
 
     try {
+      final loc = await AppPushState.getOptionalLocation();
       final res = await ApiClient.post('account_request.php', {
         'name': name,
         'mobileno': mobile,
@@ -1792,6 +1808,8 @@ class _AccountRequestScreenState extends State<AccountRequestScreen> {
         'work': _workCtrl.text.trim(),
         'district_id': _selectedDistrictId ?? 0,
         'branch_id': _selectedBranchId ?? 0,
+        if (loc != null) 'signup_lat': loc['lat'],
+        if (loc != null) 'signup_lng': loc['lng'],
       });
       if (res['ok'] == true) {
         setState(() => _requestId = (res['request_id'] as num?)?.toInt() ?? 1);
@@ -2106,7 +2124,7 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
             ['4. உங்கள் உரிமைகள்', 'செயலியில் உள்ள More → Request Account Deletion அல்லது உங்கள் கிளை நிர்வாகி வழியாக கணக்கு நீக்கம் அல்லது திருத்தம் கோரலாம்.'],
           ]
         : const [
-            ['1. Information We Collect', 'We collect your name, mobile number, address, Aadhaar, PAN, bank account details, and digital loan agreement signature for KYC verification and loan servicing.'],
+            ['1. Information We Collect', 'We collect your name, mobile number, address, Aadhaar, PAN, bank account details, digital loan agreement signature, and optional device location (during signup, with your permission) for KYC verification, fraud prevention, and loan servicing.'],
             ['2. How We Use Your Data', 'Your information is used strictly to verify your identity, process loan requests, track repayments and receipts, and send payment reminders via SMS, WhatsApp, or app notifications.'],
             ['3. Data Security & Storage', 'Passwords are encrypted and digital signatures are stored privately with integrity hashes. We never sell or share your personal data with unauthorized third parties.'],
             ['4. Your Rights & Contact', 'You may request account updates or deletion anytime via More → Request Account Deletion or by contacting your Devasena branch office (7418132954).'],

@@ -4,7 +4,9 @@ require_once("../library/security_helper.php");
 require_once("../library/account_delete_helper.php");
 require_once("../library/AppPushHelper.php");
 require_once("../library/agreement_helper.php");
+require_once("../library/field_visit_helper.php");
 ff_ensure_loan_agreements_table($db_class);
+ff_ensure_field_visits_schema($db_class);
 
 $db_class->prepareAndExecute(
     "CREATE TABLE IF NOT EXISTS account_requests (
@@ -245,6 +247,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['request_loan_cid'])) 
                         ]
                     );
                     $newCid = (int)$db_class->getPdo()->lastInsertId();
+                    if (!empty($reqRow['signup_lat']) && !empty($reqRow['signup_lng'])) {
+                        $db_class->prepareAndExecute(
+                            "UPDATE customer SET signup_lat = ?, signup_lng = ? WHERE customer_id = ?",
+                            [(string)$reqRow['signup_lat'], (string)$reqRow['signup_lng'], $newCid]
+                        );
+                    }
                     $db_class->prepareAndExecute("UPDATE account_requests SET status = 'approved' WHERE id = ?", [$reqId]);
                     ff_audit_log($db_class, $utype, $uid, 'account_request_approved', 'customer', $newCid, ['req_id' => $reqId, 'agent_id' => $agentId, 'branch_id' => $targetBranchId, 'must_change_password' => 1]);
                     AppPushHelper::notifyCustomer(

@@ -1,10 +1,15 @@
 package `in`.co.finfriend.finfriend_customer
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -15,7 +20,9 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private val launcherChannel = "devasena/launcher"
     private val notifyChannel = "devasena/notify"
+    private val locationChannel = "devasena/location"
     private val defaultChannelId = "devasena_default_v2"
+    private val locationReqCode = 4021
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -76,6 +83,42 @@ class MainActivity : FlutterActivity() {
         manager.notify(notifId, notification)
     }
 
+    private fun getLastKnownLocationMap(): Map<String, Double>? {
+        val hasFine = Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+            checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val hasCoarse = Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+            checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+        if (!hasFine && !hasCoarse) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                requestPermissions(
+                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                    locationReqCode
+                )
+            }
+            return null
+        }
+
+        return try {
+            val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+            val providers = lm.getProviders(true)
+            var best: Location? = null
+            for (provider in providers) {
+                val loc = lm.getLastKnownLocation(provider) ?: continue
+                if (best == null || loc.accuracy < best.accuracy) {
+                    best = loc
+                }
+            }
+            if (best != null) {
+                mapOf("lat" to best.latitude, "lng" to best.longitude)
+            } else {
+                null
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, launcherChannel).setMethodCallHandler { call, result ->
@@ -103,6 +146,13 @@ class MainActivity : FlutterActivity() {
                 } catch (e: Exception) {
                     result.error("NOTIFY_FAILED", e.message, null)
                 }
+            } else {
+                result.notImplemented()
+            }
+        }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, locationChannel).setMethodCallHandler { call, result ->
+            if (call.method == "getLocation") {
+                result.success(getLastKnownLocationMap())
             } else {
                 result.notImplemented()
             }

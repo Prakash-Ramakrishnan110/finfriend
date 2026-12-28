@@ -1,5 +1,10 @@
 <?php
 include("admin-session-header.php");
+require_once("../library/field_visit_helper.php");
+ff_ensure_field_visits_schema($db_class);
+
+$locMsg = '';
+$locErr = '';
 
 $cid = trim((string)($_REQUEST['cid'] ?? ''));
 $cidInt = $db_class->resolveHashedId('customer', 'customer_id', $cid);
@@ -10,6 +15,30 @@ $cust = $cidInt > 0 ? $db_class->fetchOnePrepared(
 
 if ($cust !== null && (int)$cust['agent_id'] !== (int)$uid) {
     ff_deny_access($db_class, $utype, (int)$uid, 'Customer is not assigned to you.', 'customer', (int)$cust['customer_id']);
+}
+
+if ($cust !== null && $_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'pin_home_location') {
+    if (!ff_verify_csrf()) {
+        $locErr = 'Invalid or expired form token. Please refresh.';
+    } else {
+        $lat = (isset($_POST['latitude']) && is_numeric($_POST['latitude'])) ? trim((string)$_POST['latitude']) : '';
+        $lng = (isset($_POST['longitude']) && is_numeric($_POST['longitude'])) ? trim((string)$_POST['longitude']) : '';
+        $mapLink = ff_google_maps_url($lat, $lng);
+        if ($mapLink === '') {
+            $locErr = 'Please tap Capture Location first before saving.';
+        } else {
+            $nowIst = (new DateTime('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d H:i:s');
+            $db_class->prepareAndExecute(
+                "UPDATE customer SET latitude = ?, longitude = ?, google_map_link = ?, location_verified_at = ? WHERE customer_id = ?",
+                [$lat, $lng, $mapLink, $nowIst, (int)$cust['customer_id']]
+            );
+            $cust['latitude'] = $lat;
+            $cust['longitude'] = $lng;
+            $cust['google_map_link'] = $mapLink;
+            $cust['location_verified_at'] = $nowIst;
+            $locMsg = 'Verified home/shop GPS pin saved!';
+        }
+    }
 }
 
 $loans = $cust ? $db_class->fetchAllPrepared(
@@ -90,6 +119,55 @@ $loans = $cust ? $db_class->fetchAllPrepared(
                                             <div><strong>UPI:</strong> <?php echo htmlspecialchars((string)($cust['upi_id'] ?: '-')); ?></div>
                                         </div>
                                     </div>
+                                </div>
+
+                                <div class="ff-card mb-4">
+                                    <div class="ff-card-header">
+                                        <h3 class="ff-card-title">Verified Home / Shop Location</h3>
+                                        <?php if (!empty($cust['location_verified_at'])): ?>
+                                            <span class="ff-badge ff-badge-success">Verified <?php echo htmlspecialchars(date('d M Y', strtotime((string)$cust['location_verified_at']))); ?></span>
+                                        <?php else: ?>
+                                            <span class="ff-badge ff-badge-warning">Not Verified</span>
+                                        <?php endif; ?>
+                                    </div>
+                                    <?php if ($locMsg !== ''): ?><div class="ff-state ff-state-success mb-2"><?php echo htmlspecialchars($locMsg); ?></div><?php endif; ?>
+                                    <?php if ($locErr !== ''): ?><div class="ff-state ff-state-danger mb-2"><?php echo htmlspecialchars($locErr); ?></div><?php endif; ?>
+                                    <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                                        <?php if (!empty($cust['latitude']) && !empty($cust['longitude'])): ?>
+                                            <a href="https://maps.google.com/?q=<?php echo urlencode((string)$cust['latitude'] . ',' . (string)$cust['longitude']); ?>" target="_blank" rel="noopener" class="ff-btn ff-btn-outline ff-btn-sm">Open Saved Pin &nearr;</a>
+                                        <?php endif; ?>
+                                        <form method="post" action="" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;" id="pinHomeForm">
+                                            <?php echo ff_csrf_field(); ?>
+                                            <input type="hidden" name="action" value="pin_home_location">
+                                            <input type="hidden" name="latitude" id="homeLat" value="">
+                                            <input type="hidden" name="longitude" id="homeLng" value="">
+                                            <button type="button" id="pinHomeBtn" class="ff-btn ff-btn-outline ff-btn-sm">Capture Location</button>
+                                            <button type="submit" id="saveHomeBtn" class="ff-btn ff-btn-brand ff-btn-sm" disabled>Save Verified Pin</button>
+                                            <span id="homeGpsStatus" style="font-size:12px; color:var(--ff-muted);"></span>
+                                        </form>
+                                    </div>
+                                    <script>
+                                      (function () {
+                                        var b = document.getElementById('pinHomeBtn');
+                                        var s = document.getElementById('saveHomeBtn');
+                                        var st = document.getElementById('homeGpsStatus');
+                                        if (!b) return;
+                                        b.addEventListener('click', function () {
+                                          if (!navigator.geolocation) { st.textContent = 'GPS not supported.'; return; }
+                                          st.textContent = 'Getting GPS...';
+                                          navigator.geolocation.getCurrentPosition(function (pos) {
+                                            var lat = pos.coords.latitude.toFixed(6);
+                                            var lng = pos.coords.longitude.toFixed(6);
+                                            document.getElementById('homeLat').value = lat;
+                                            document.getElementById('homeLng').value = lng;
+                                            st.textContent = 'Ready: ' + lat + ', ' + lng;
+                                            s.disabled = false;
+                                          }, function (err) {
+                                            st.textContent = 'Error: ' + err.message;
+                                          }, { enableHighAccuracy: true, timeout: 12000 });
+                                        });
+                                      })();
+                                    </script>
                                 </div>
 
                                 <div class="ff-card">
