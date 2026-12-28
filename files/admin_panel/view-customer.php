@@ -100,11 +100,15 @@ function ff_view_mask_aadhaar(string $val): string
                   <a target="_blank" rel="noopener" href="https://maps.google.com/?q=<?= urlencode((string)$customer['latitude'] . ',' . (string)$customer['longitude']) ?>" class="ff-btn ff-btn-outline" style="min-height:36px;">
                     <?= !empty($customer['location_verified_at']) ? 'Verified Home Pin &nearr;' : 'Open GPS Location &nearr;' ?>
                   </a>
+                <?php else: ?>
+                  <span class="ff-badge ff-badge-warning">Home GPS: Not pinned yet</span>
                 <?php endif; ?>
                 <?php if (!empty($customer['signup_lat']) && !empty($customer['signup_lng'])): ?>
                   <a target="_blank" rel="noopener" href="https://maps.google.com/?q=<?= urlencode((string)$customer['signup_lat'] . ',' . (string)$customer['signup_lng']) ?>" class="ff-btn ff-btn-outline" style="min-height:36px; border-color:#F59E0B; color:#B45309;">
                     Signup GPS (Unverified) &nearr;
                   </a>
+                <?php else: ?>
+                  <span class="ff-badge" style="background:#F3F4F6; color:#6B7280;">Signup GPS: No GPS</span>
                 <?php endif; ?>
                 <a href="view-agreement.php?cid=<?= (int)$customer['customer_id'] ?>" class="ff-btn ff-btn-outline" style="min-height:36px;">View Signed Agreement</a>
               </div>
