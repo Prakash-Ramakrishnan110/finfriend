@@ -28,6 +28,14 @@ Future<void> main() async {
 
 class AppPushState {
   static bool registered = false;
+  static const MethodChannel _notifyChannel = MethodChannel('devasena/notify');
+
+  static Future<void> showTopBar(String title, String body) async {
+    if (kIsWeb) return;
+    try {
+      await _notifyChannel.invokeMethod('show', {'title': title, 'body': body});
+    } catch (_) {}
+  }
 }
 
 class DevasenaColors {
@@ -321,9 +329,7 @@ class _PassbookShellState extends State<PassbookShell> {
         if (!mounted) return;
         final title = msg.notification?.title ?? 'Devasena';
         final body = msg.notification?.body ?? '';
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(body.isNotEmpty ? '$title: $body' : title)),
-        );
+        AppPushState.showTopBar(title, body);
         _load();
       });
     } catch (_) {}
@@ -1614,7 +1620,7 @@ class _PassbookShellState extends State<PassbookShell> {
         ),
         const SizedBox(height: 12),
         const Center(
-          child: Text('Devasena Passbook v1.0.15', style: TextStyle(fontSize: 11, color: DevasenaColors.muted)),
+          child: Text('Devasena Passbook v1.0.16', style: TextStyle(fontSize: 11, color: DevasenaColors.muted)),
         ),
         const SizedBox(height: 16),
         ElevatedButton.icon(
@@ -1623,6 +1629,7 @@ class _PassbookShellState extends State<PassbookShell> {
               await ApiClient.post('logout.php', {});
             } catch (_) {}
             ApiClient.token = null;
+            AppPushState.registered = false;
             if (!mounted) return;
             Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const AuthScreen()));
           },
@@ -2632,9 +2639,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         if (!mounted) return;
         final title = msg.notification?.title ?? 'Devasena';
         final body = msg.notification?.body ?? '';
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(body.isNotEmpty ? '$title: $body' : title)),
-        );
+        AppPushState.showTopBar(title, body);
         _load();
       });
     } catch (_) {}

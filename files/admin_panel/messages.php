@@ -173,7 +173,7 @@ $logs = $db_class->fetchAllPrepared(
                 <button type="submit" class="ff-btn ff-btn-primary">Send Test Push</button>
               </form>
             <?php else: ?>
-              <div class="ff-state ff-state-warning">No customer devices registered yet. Open APK v1.0.15 on your phone, log in as a customer, and tap Allow for notifications.</div>
+              <div class="ff-state ff-state-warning">No customer devices registered yet. Open APK v1.0.16 on your phone, log in as a customer, and tap Allow for notifications.</div>
             <?php endif; ?>
           </section>
         <?php endif; ?>

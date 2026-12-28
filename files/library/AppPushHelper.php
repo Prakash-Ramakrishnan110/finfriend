@@ -198,6 +198,7 @@ class AppPushHelper
                             'default_vibrate_timings' => true,
                             'notification_priority' => 'PRIORITY_HIGH',
                             'visibility' => 'PUBLIC',
+                            'click_action' => 'FLUTTER_NOTIFICATION_CLICK',
                         ],
                     ],
                 ],
