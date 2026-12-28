@@ -708,3 +708,10 @@ body.app footer.footer {
     padding: 74px 12px 0 12px;
   }
 }
+
+/* Hide floating back-to-top arrow on responsive/mobile viewports so it does not overlap the bottom nav */
+@media (max-width: 991.98px) {
+  #back-to-top {
+    display: none !important;
+  }
+}
