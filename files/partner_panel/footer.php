@@ -11,8 +11,7 @@
         </footer>
         <!-- FOOTER END -->
 
-    <!-- BACK-TO-TOP -->
-    <a href="#top" id="back-to-top"><i class="fa fa-angle-up"></i></a>
+    <!-- BACK-TO-TOP REMOVED -->
 	
 	<!-- JQUERY JS -->
     <script src="../assets/js/jquery.min.js"></script>
