@@ -194,7 +194,10 @@ class AppPushHelper
                         'priority' => 'HIGH',
                         'notification' => [
                             'channel_id' => 'devasena_default_v2',
-                            'sound' => 'default',
+                            'default_sound' => true,
+                            'default_vibrate_timings' => true,
+                            'notification_priority' => 'PRIORITY_HIGH',
+                            'visibility' => 'PUBLIC',
                         ],
                     ],
                 ],
