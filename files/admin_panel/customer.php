@@ -38,6 +38,10 @@ $branchAgents = $db_class->fetchAllPrepared(
 );
 
 $reqNotice = '';
+if (!empty($_SESSION['ff_new_cust_notice'])) {
+    $reqNotice = (string)$_SESSION['ff_new_cust_notice'];
+    unset($_SESSION['ff_new_cust_notice']);
+}
 $reqErr = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reset_customer_pwd_id'])) {
     if (!ff_verify_csrf()) {

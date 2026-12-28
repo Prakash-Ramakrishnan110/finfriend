@@ -158,6 +158,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             ff_audit_log($db_class, $utype, (int)$uid, 'customer_created', 'customer', $newCid, ['must_change_password' => $mustChange]);
 
             $custMob = (string)($data['mobileno'] ?? '');
+            $custEmail = trim((string)($data['email'] ?? ''));
+            $custName = (string)($data['name'] ?? '');
             $pwdNote = $hasCustomPwd
                 ? "Please sign in on the Devasena Android app using your password."
                 : "Please sign in on the Devasena Android app and set your new password.";
@@ -169,6 +171,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 'account',
                 true
             );
+            $emailMsg = ($custEmail !== '' && filter_var($custEmail, FILTER_VALIDATE_EMAIL))
+                ? "Emailed to <code>" . htmlspecialchars($custEmail) . "</code>."
+                : "<strong>No email entered</strong> &mdash; share these login details manually with the customer.";
+            $_SESSION['ff_new_cust_notice'] = "Customer account created for <strong>" . htmlspecialchars($custName) . "</strong> &mdash; "
+                . "App Username (Mobile): <code>" . htmlspecialchars($custMob) . "</code> | "
+                . "Default Password: <code>" . htmlspecialchars($rawPwd) . "</code> ({$emailMsg})";
 
             ff_clear_kyc_draft($db_class, 'admin', (int)$uid);
             header("Location: customer.php?r=1");
@@ -269,8 +277,8 @@ $stepLabels = [1 => 'Aadhaar & Agent', 2 => 'Personal & PIN', 3 => 'Bank & IFSC'
                   <input type="tel" name="wano" maxlength="10" inputmode="numeric" class="form-control" value="<?= htmlspecialchars((string)($data['wano'] ?? '')) ?>">
                 </div>
                 <div>
-                  <label style="display:block; font-size:13px; font-weight:600; margin-bottom:6px;">Email ID</label>
-                  <input type="email" name="email" class="form-control" value="<?= htmlspecialchars((string)($data['email'] ?? '')) ?>">
+                  <label style="display:block; font-size:13px; font-weight:600; margin-bottom:6px;">Email ID <span style="font-weight:400; color:var(--ff-muted);">(for login password &amp; alerts)</span></label>
+                  <input type="email" name="email" class="form-control" placeholder="customer@email.com" value="<?= htmlspecialchars((string)($data['email'] ?? '')) ?>">
                 </div>
                 <div>
                   <label style="display:block; font-size:13px; font-weight:600; margin-bottom:6px;">Date of Birth</label>
