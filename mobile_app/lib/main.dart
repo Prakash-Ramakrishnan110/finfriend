@@ -1632,7 +1632,7 @@ class _PassbookShellState extends State<PassbookShell> {
         ),
         const SizedBox(height: 12),
         const Center(
-          child: Text('Devasena Passbook v1.0.12', style: TextStyle(fontSize: 11, color: DevasenaColors.muted)),
+          child: Text('Devasena Passbook v1.0.13', style: TextStyle(fontSize: 11, color: DevasenaColors.muted)),
         ),
         const SizedBox(height: 4),
         Center(

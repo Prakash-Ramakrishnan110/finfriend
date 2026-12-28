@@ -57,7 +57,13 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         if ($testCid <= 0) {
             $err = 'Select a customer with a registered device.';
         } else {
-            AppPushHelper::notifyCustomer($db_class, $testCid, 'Devasena Test Push', 'Your Firebase Push Notification is working!', 'general', false);
+            AppPushHelper::ensureTables($db_class);
+            $now = (new DateTime('now', new DateTimeZone('Asia/Kolkata')))->format('Y-m-d H:i:s');
+            $db_class->prepareAndExecute(
+                "INSERT INTO customer_notifications (customer_id, title, body, category, is_read, created_at)
+                 VALUES (?, ?, ?, 'general', 0, ?)",
+                [$testCid, 'Devasena Test Push', 'Your Firebase Push Notification is working!', $now]
+            );
             $fcmRes = AppPushHelper::sendFcmToCustomer($db_class, $testCid, 'Devasena Test Push', 'Your Firebase Push Notification is working!', 'general');
             if ($fcmRes['ok']) {
                 $msg = 'Push notification sent to ' . (int)$fcmRes['sent'] . ' device(s) for Customer #' . $testCid . '.';
@@ -167,7 +173,7 @@ $logs = $db_class->fetchAllPrepared(
                 <button type="submit" class="ff-btn ff-btn-primary">Send Test Push</button>
               </form>
             <?php else: ?>
-              <div class="ff-state ff-state-warning">No customer devices registered yet. Open APK v1.0.12 on your phone, log in as a customer, and tap Allow for notifications.</div>
+              <div class="ff-state ff-state-warning">No customer devices registered yet. Open APK v1.0.13 on your phone, log in as a customer, and tap Allow for notifications.</div>
             <?php endif; ?>
           </section>
         <?php endif; ?>
