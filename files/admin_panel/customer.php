@@ -3,6 +3,8 @@ include("admin-session-header.php");
 require_once("../library/security_helper.php");
 require_once("../library/account_delete_helper.php");
 require_once("../library/AppPushHelper.php");
+require_once("../library/agreement_helper.php");
+ff_ensure_loan_agreements_table($db_class);
 
 $db_class->prepareAndExecute(
     "CREATE TABLE IF NOT EXISTS account_requests (
@@ -43,7 +45,71 @@ if (!empty($_SESSION['ff_new_cust_notice'])) {
     unset($_SESSION['ff_new_cust_notice']);
 }
 $reqErr = '';
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reset_customer_pwd_id'])) {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['request_loan_cid'])) {
+    if (!ff_verify_csrf()) {
+        $reqErr = 'Invalid or expired form token. Please refresh and try again.';
+    } else {
+        $lcid = (int)$_POST['request_loan_cid'];
+        $lcRow = $db_class->fetchOnePrepared(
+            "SELECT customer_id, name, mobileno, branch_id, active_sts FROM customer WHERE customer_id = ? AND deleted_at IS NULL LIMIT 1",
+            [$lcid]
+        );
+        if ($lcRow === null || !ff_can_access_branch($db_class, $utype, (int)$uid, $admin_district_id, $isSuperAdmin, (int)$lcRow['branch_id'])) {
+            ff_deny_access($db_class, $utype, (int)$uid, 'Cannot request loan for customer outside your district.', 'customer', $lcid);
+        } elseif (($lcRow['active_sts'] ?? '') !== 'Y') {
+            $reqErr = 'Customer account must be active to request a loan.';
+        } else {
+            $existingReq = $db_class->fetchOnePrepared(
+                "SELECT loan_request_id FROM loan_request WHERE customer_id = ? AND request_status = 'Requested' LIMIT 1",
+                [$lcid]
+            );
+            if ($existingReq !== null) {
+                $reqErr = htmlspecialchars((string)$lcRow['name']) . ' already has a pending loan request (#' . (int)$existingReq['loan_request_id'] . ').';
+            } else {
+                $db_class->beginTransaction();
+                try {
+                    $loanSlot = $db_class->fetchOnePrepared(
+                        "SELECT loan_id FROM loan WHERE branch_id = ? AND loan_status IN ('Sales', 'Re-Sales') ORDER BY loan_id ASC LIMIT 1 FOR UPDATE",
+                        [(int)$lcRow['branch_id']]
+                    );
+                    if ($loanSlot === null) {
+                        throw new RuntimeException('No available loan slots right now in this branch.');
+                    }
+                    $tz = new DateTimeZone('Asia/Kolkata');
+                    $now = new DateTimeImmutable('now', $tz);
+                    $d = $now->format('Y/m/d');
+                    $t = $now->format('H:i:s');
+                    $db_class->prepareAndExecute(
+                        "INSERT INTO loan_request (loan_id, customer_id, requested_by, requested_by_id, requested_date, requested_time, request_status, status_by, status_by_id, status_date, status_time, reason, latitude, longitude, branch_id)
+                         VALUES (?, ?, ?, ?, ?, ?, 'Requested', '', 0, ?, ?, 'Admin request', '', '', ?)",
+                        [(int)$loanSlot['loan_id'], $lcid, $utype, (int)$uid, $d, $t, $d, $t, (int)$lcRow['branch_id']]
+                    );
+                    $newReqId = (int)$db_class->getPdo()->lastInsertId();
+                    $latestAgr = $db_class->fetchOnePrepared(
+                        "SELECT agreement_id FROM loan_agreements WHERE customer_id = ? ORDER BY agreement_id DESC LIMIT 1",
+                        [$lcid]
+                    );
+                    if ($latestAgr !== null) {
+                        $db_class->prepareAndExecute(
+                            "UPDATE loan_agreements SET loan_request_id = ?, loan_id = ? WHERE agreement_id = ?",
+                            [$newReqId, (int)$loanSlot['loan_id'], (int)$latestAgr['agreement_id']]
+                        );
+                    }
+                    $db_class->prepareAndExecute("UPDATE loan SET loan_status = 'Requested' WHERE loan_id = ?", [(int)$loanSlot['loan_id']]);
+                    $db_class->commit();
+                    ff_audit_log($db_class, $utype, (int)$uid, 'admin_loan_requested', 'loan_request', $newReqId, ['customer_id' => $lcid, 'loan_id' => (int)$loanSlot['loan_id']]);
+                    $agrWarn = ($latestAgr === null)
+                        ? ' <strong>Warning:</strong> Agreement not signed yet &mdash; please get the customer signature in the app before approving.'
+                        : '';
+                    $reqNotice = "Loan request <strong>#{$newReqId}</strong> created for <strong>" . htmlspecialchars((string)$lcRow['name']) . "</strong>! Review it in <a href='loan-request.php'><strong>Loans &rarr; Loan Requests</strong></a>.{$agrWarn}";
+                } catch (Throwable $e) {
+                    $db_class->rollback();
+                    $reqErr = $e->getMessage();
+                }
+            }
+        }
+    }
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reset_customer_pwd_id'])) {
     if (!ff_verify_csrf()) {
         $reqErr = 'Invalid or expired form token. Please refresh and try again.';
     } else {
@@ -247,7 +313,10 @@ if ($kycFilter !== 'app_requests') {
     [$custScopeSql, $params] = ff_branch_scope_clause('c.branch_id', $isSuperAdmin, $admin_district_branch_ids);
     $sql = "SELECT c.customer_id, c.name, c.mobileno, c.aadhar_card_no, c.performance_color,
                    c.aadhar_card_verification_status, c.pan_verification_status, c.bank_verification_status,
-                   c.active_sts, c.agent_id, a.name AS agent_name
+                   c.active_sts, c.agent_id, c.must_change_password, c.last_login_date, a.name AS agent_name,
+                   (SELECT MAX(la.agreement_id) FROM loan_agreements la WHERE la.customer_id = c.customer_id) AS agreement_id,
+                   (SELECT MAX(lr.loan_request_id) FROM loan_request lr WHERE lr.customer_id = c.customer_id AND lr.request_status = 'Requested') AS pending_loan_req_id,
+                   (SELECT COUNT(*) FROM api_tokens tok WHERE tok.user_type = 'customer' AND tok.user_id = c.customer_id) AS app_token_cnt
             FROM customer c
             LEFT JOIN agent a ON a.agent_id = c.agent_id
             WHERE {$custScopeSql} AND c.deleted_at IS NULL";
@@ -338,7 +407,7 @@ function ff_mask_aadhaar(string $aadhaar): string
             <div class="ff-table-wrap">
               <table class="ff-table">
                 <thead>
-                  <tr><th>#</th><th>Customer</th><th>Agent</th><th>Mobile</th><th>Aadhaar</th><th>KYC Status</th><th>Actions</th></tr>
+                  <tr><th>#</th><th>Customer</th><th>Agent</th><th>Mobile</th><th>Aadhaar</th><th>Status</th><th>Actions</th></tr>
                 </thead>
                 <tbody>
                   <?php foreach ($appRequests as $ar): ?>
@@ -363,7 +432,7 @@ function ff_mask_aadhaar(string $aadhaar): string
                       </td>
                       <td data-label="Mobile"><?= htmlspecialchars((string)$ar['mobileno']) ?></td>
                       <td data-label="Aadhaar"><?= htmlspecialchars(ff_mask_aadhaar((string)$ar['aadhar_no'])) ?></td>
-                      <td data-label="KYC Status"><span class="ff-badge ff-badge-warning">App Request</span></td>
+                      <td data-label="Status"><span class="ff-badge ff-badge-warning">App Request</span></td>
                       <td data-label="Actions">
                         <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
                           <form id="approveReqForm<?= (int)$ar['id'] ?>" method="post" action="" style="display:inline;">
@@ -394,6 +463,12 @@ function ff_mask_aadhaar(string $aadhaar): string
                           $kycBadge = '<span class="ff-badge ff-badge-warning">Pending</span>';
                       }
                       $cidHash = md5((string)$c['customer_id']);
+                      $hasLoggedIn = ((int)($c['app_token_cnt'] ?? 0) > 0) || ((int)($c['must_change_password'] ?? 1) === 0);
+                      $hasAgreement = (int)($c['agreement_id'] ?? 0) > 0;
+                      $hasPendingLoan = (int)($c['pending_loan_req_id'] ?? 0) > 0;
+                      $loanConfirmMsg = $hasAgreement
+                          ? 'Submit a new loan request for this customer?'
+                          : 'WARNING: Agreement is NOT signed yet. Submit loan request anyway?';
                   ?>
                     <tr>
                       <td data-label="#"><?= $idx + 1 ?></td>
@@ -412,11 +487,36 @@ function ff_mask_aadhaar(string $aadhaar): string
                       </td>
                       <td data-label="Mobile"><?= htmlspecialchars((string)$c['mobileno']) ?></td>
                       <td data-label="Aadhaar"><?= htmlspecialchars(ff_mask_aadhaar((string)$c['aadhar_card_no'])) ?></td>
-                      <td data-label="KYC Status"><?= $kycBadge ?></td>
+                      <td data-label="Status">
+                        <div style="display:flex; gap:4px; flex-wrap:wrap; align-items:center;">
+                          <?= $kycBadge ?>
+                          <?php if ($hasLoggedIn): ?>
+                            <span class="ff-badge ff-badge-success">App Logged In</span>
+                          <?php else: ?>
+                            <span class="ff-badge ff-badge-warning">Pending Login</span>
+                          <?php endif; ?>
+                          <?php if ($hasAgreement): ?>
+                            <a href="view-agreement.php?cid=<?= (int)$c['customer_id'] ?>" class="ff-badge ff-badge-success" style="text-decoration:none;">Signed</a>
+                          <?php else: ?>
+                            <span class="ff-badge ff-badge-warning">Not Signed</span>
+                          <?php endif; ?>
+                        </div>
+                      </td>
                       <td data-label="Actions">
                         <div style="display:flex; gap:6px; flex-wrap:wrap;">
                           <a href="view-customer.php?cid=<?= $cidHash ?>" class="ff-btn ff-btn-outline" style="min-height:34px; padding:4px 10px; font-size:13px;">View</a>
                           <a href="edit-customer.php?cid=<?= $cidHash ?>" class="ff-btn ff-btn-primary" style="min-height:34px; padding:4px 10px; font-size:13px;">Edit</a>
+                          <?php if (($c['active_sts'] ?? '') === 'Y'): ?>
+                            <?php if ($hasPendingLoan): ?>
+                              <a href="loan-request.php" class="ff-btn ff-btn-outline" style="min-height:34px; padding:4px 10px; font-size:13px;">Loan Pending</a>
+                            <?php else: ?>
+                              <form method="post" action="" style="display:inline;" onsubmit="return confirm(<?= htmlspecialchars(json_encode($loanConfirmMsg), ENT_QUOTES, 'UTF-8') ?>);">
+                                <?= ff_csrf_field() ?>
+                                <input type="hidden" name="request_loan_cid" value="<?= (int)$c['customer_id'] ?>">
+                                <button type="submit" class="ff-btn ff-btn-success" style="min-height:34px; padding:4px 10px; font-size:13px;">+ Loan</button>
+                              </form>
+                            <?php endif; ?>
+                          <?php endif; ?>
                           <form method="post" action="" style="display:inline;" onsubmit="return confirm('Generate a new temporary password for this customer?');">
                             <?= ff_csrf_field() ?>
                             <input type="hidden" name="reset_customer_pwd_id" value="<?= (int)$c['customer_id'] ?>">
