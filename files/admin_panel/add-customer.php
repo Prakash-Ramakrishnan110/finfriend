@@ -154,7 +154,21 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             );
             $newCid = (int)$db_class->getPdo()->lastInsertId();
             require_once("../library/audit_helper.php");
+            require_once("../library/AppPushHelper.php");
             ff_audit_log($db_class, $utype, (int)$uid, 'customer_created', 'customer', $newCid, ['must_change_password' => $mustChange]);
+
+            $custMob = (string)($data['mobileno'] ?? '');
+            $pwdNote = $hasCustomPwd
+                ? "Please sign in on the Devasena Android app using your password."
+                : "Please sign in on the Devasena Android app and set your new password.";
+            AppPushHelper::notifyCustomer(
+                $db_class,
+                $newCid,
+                'Welcome to Devasena — Account Activated',
+                "Your Devasena Passbook account is ready.\nUsername (Mobile): {$custMob}\nDefault Password: {$rawPwd}\n{$pwdNote}",
+                'account',
+                true
+            );
 
             ff_clear_kyc_draft($db_class, 'admin', (int)$uid);
             header("Location: customer.php?r=1");

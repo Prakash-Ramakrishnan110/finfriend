@@ -56,6 +56,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reset_customer_pwd_id
         );
         $db_class->prepareAndExecute("DELETE FROM api_tokens WHERE user_type = 'customer' AND user_id = ?", [$rcid]);
         ff_audit_log($db_class, $utype, (int)$uid, 'customer_temp_password_reset', 'customer', $rcid, ['mobileno' => (string)$cRow['mobileno']]);
+        AppPushHelper::notifyCustomer(
+            $db_class,
+            $rcid,
+            'Devasena — Temporary Password Reset',
+            "Your Devasena Passbook password has been reset.\nUsername (Mobile): {$cRow['mobileno']}\nTemporary Password: {$tempPwd}\nPlease sign in on the Devasena Android app and set your new password.",
+            'account',
+            true
+        );
         $reqNotice = "Temporary password reset for <strong>" . htmlspecialchars((string)$cRow['name']) . "</strong> &mdash; "
             . "App Username (Mobile): <code>" . htmlspecialchars((string)$cRow['mobileno']) . "</code> | "
             . "Temporary Password: <code>" . htmlspecialchars($tempPwd) . "</code> "
