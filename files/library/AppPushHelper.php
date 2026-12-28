@@ -3,7 +3,7 @@ require_once __DIR__ . '/databaseclass.php';
 require_once __DIR__ . '/EmailService.php';
 
 /**
- * In-App Notification, Email, and optional Firebase FCM Push helper.
+ * In-App Notification, Email, and Firebase Cloud Messaging (FCM HTTP v1) Push helper.
  */
 class AppPushHelper
 {
@@ -59,6 +59,13 @@ class AppPushHelper
             error_log('In-app notification insert failed: ' . $e->getMessage());
         }
 
+        // Send FCM push if FCM_SERVICE_ACCOUNT_JSON is configured
+        try {
+            self::sendFcmToCustomer($db, $customerId, $title, $body, $category);
+        } catch (Throwable $e) {
+            error_log('FCM push failed: ' . $e->getMessage());
+        }
+
         if ($sendEmail && EmailService::activeProvider() !== 'none') {
             try {
                 $cust = $db->fetchOnePrepared("SELECT name, email_id FROM customer WHERE customer_id = ? LIMIT 1", [$customerId]);
@@ -74,6 +81,133 @@ class AppPushHelper
                 }
             } catch (Throwable $e) {
                 error_log('Customer email notify failed: ' . $e->getMessage());
+            }
+        }
+    }
+
+    private static function base64UrlEncode(string $data): string
+    {
+        return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
+    }
+
+    private static function getFcmAccessToken(array $sa): ?string
+    {
+        $projectId = (string)($sa['project_id'] ?? '');
+        $cacheFile = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'ff_fcm_tok_' . md5($projectId) . '.json';
+        if (is_file($cacheFile)) {
+            $cached = json_decode((string)@file_get_contents($cacheFile), true);
+            if (is_array($cached) && !empty($cached['access_token']) && (int)($cached['exp'] ?? 0) > time() + 60) {
+                return (string)$cached['access_token'];
+            }
+        }
+
+        $clientEmail = (string)($sa['client_email'] ?? '');
+        $privateKey = (string)($sa['private_key'] ?? '');
+        if ($clientEmail === '' || $privateKey === '') {
+            return null;
+        }
+
+        $now = time();
+        $header = self::base64UrlEncode(json_encode(['alg' => 'RS256', 'typ' => 'JWT']));
+        $claim = self::base64UrlEncode(json_encode([
+            'iss' => $clientEmail,
+            'scope' => 'https://www.googleapis.com/auth/firebase.messaging',
+            'aud' => 'https://oauth2.googleapis.com/token',
+            'iat' => $now,
+            'exp' => $now + 3600,
+        ]));
+        $unsigned = $header . '.' . $claim;
+        $sig = '';
+        if (!@openssl_sign($unsigned, $sig, $privateKey, OPENSSL_ALGO_SHA256)) {
+            return null;
+        }
+        $jwt = $unsigned . '.' . self::base64UrlEncode($sig);
+
+        $ch = curl_init('https://oauth2.googleapis.com/token');
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_POSTFIELDS => http_build_query([
+                'grant_type' => 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+                'assertion' => $jwt,
+            ]),
+            CURLOPT_TIMEOUT => 12,
+        ]);
+        $resp = curl_exec($ch);
+        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        if ($code < 200 || $code >= 300 || !is_string($resp)) {
+            return null;
+        }
+        $tokData = json_decode($resp, true);
+        $accessToken = (string)($tokData['access_token'] ?? '');
+        if ($accessToken === '') {
+            return null;
+        }
+        @file_put_contents($cacheFile, json_encode(['access_token' => $accessToken, 'exp' => $now + 3000]), LOCK_EX);
+        return $accessToken;
+    }
+
+    public static function sendFcmToCustomer(DatabaseClass $db, int $customerId, string $title, string $body, string $category = 'general'): void
+    {
+        $rawSa = trim(ff_env('FCM_SERVICE_ACCOUNT_JSON', ''));
+        if ($rawSa === '') {
+            return;
+        }
+        $sa = json_decode($rawSa, true);
+        if (!is_array($sa) || empty($sa['project_id'])) {
+            return;
+        }
+
+        $devices = $db->fetchAllPrepared("SELECT fcm_token FROM customer_devices WHERE customer_id = ?", [$customerId]);
+        if (count($devices) === 0) {
+            return;
+        }
+
+        $accessToken = self::getFcmAccessToken($sa);
+        if ($accessToken === null) {
+            return;
+        }
+
+        $url = 'https://fcm.googleapis.com/v1/projects/' . rawurlencode((string)$sa['project_id']) . '/messages:send';
+        foreach ($devices as $d) {
+            $token = (string)$d['fcm_token'];
+            if ($token === '') {
+                continue;
+            }
+            $payload = [
+                'message' => [
+                    'token' => $token,
+                    'notification' => [
+                        'title' => $title,
+                        'body' => $body,
+                    ],
+                    'data' => [
+                        'category' => $category,
+                    ],
+                    'android' => [
+                        'priority' => 'HIGH',
+                    ],
+                ],
+            ];
+
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [
+                CURLOPT_POST => true,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_HTTPHEADER => [
+                    'Authorization: Bearer ' . $accessToken,
+                    'Content-Type: application/json',
+                ],
+                CURLOPT_POSTFIELDS => json_encode($payload),
+                CURLOPT_TIMEOUT => 10,
+            ]);
+            $resp = curl_exec($ch);
+            $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+
+            if ($code === 404 || (is_string($resp) && str_contains($resp, 'UNREGISTERED'))) {
+                $db->prepareAndExecute("DELETE FROM customer_devices WHERE fcm_token = ?", [$token]);
             }
         }
     }

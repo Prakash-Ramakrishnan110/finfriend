@@ -1,11 +1,28 @@
 import 'dart:convert';
 import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'api_client.dart';
 import 'native_launcher_io.dart' if (dart.library.html) 'native_launcher_web.dart';
 
-void main() {
+@pragma('vm:entry-point')
+Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  try {
+    await Firebase.initializeApp();
+  } catch (_) {}
+}
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  if (!kIsWeb) {
+    try {
+      await Firebase.initializeApp();
+      FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+    } catch (_) {}
+  }
   runApp(const FinFriendApp());
 }
 
@@ -267,6 +284,35 @@ class _PassbookShellState extends State<PassbookShell> {
   void initState() {
     super.initState();
     _load();
+    _initPushNotifications();
+  }
+
+  Future<void> _initPushNotifications() async {
+    if (kIsWeb) return;
+    try {
+      final fm = FirebaseMessaging.instance;
+      await fm.requestPermission(alert: true, badge: true, sound: true);
+      final token = await fm.getToken();
+      if (token != null && token.isNotEmpty) {
+        await ApiClient.post('register_device.php', {'fcm_token': token, 'platform': 'android'});
+      }
+      fm.onTokenRefresh.listen((newToken) async {
+        if (newToken.isNotEmpty) {
+          try {
+            await ApiClient.post('register_device.php', {'fcm_token': newToken, 'platform': 'android'});
+          } catch (_) {}
+        }
+      });
+      FirebaseMessaging.onMessage.listen((msg) {
+        if (!mounted) return;
+        final title = msg.notification?.title ?? 'Devasena';
+        final body = msg.notification?.body ?? '';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(body.isNotEmpty ? '$title: $body' : title)),
+        );
+        _load();
+      });
+    } catch (_) {}
   }
 
   Future<void> _load() async {
@@ -1540,7 +1586,7 @@ class _PassbookShellState extends State<PassbookShell> {
         ),
         const SizedBox(height: 12),
         const Center(
-          child: Text('Devasena Passbook v1.0.8', style: TextStyle(fontSize: 11, color: DevasenaColors.muted)),
+          child: Text('Devasena Passbook v1.0.9', style: TextStyle(fontSize: 11, color: DevasenaColors.muted)),
         ),
         const SizedBox(height: 16),
         ElevatedButton.icon(
@@ -2525,6 +2571,35 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   void initState() {
     super.initState();
     _load();
+    _initPushNotifications();
+  }
+
+  Future<void> _initPushNotifications() async {
+    if (kIsWeb) return;
+    try {
+      final fm = FirebaseMessaging.instance;
+      await fm.requestPermission(alert: true, badge: true, sound: true);
+      final token = await fm.getToken();
+      if (token != null && token.isNotEmpty) {
+        await ApiClient.post('register_device.php', {'fcm_token': token, 'platform': 'android'});
+      }
+      fm.onTokenRefresh.listen((newToken) async {
+        if (newToken.isNotEmpty) {
+          try {
+            await ApiClient.post('register_device.php', {'fcm_token': newToken, 'platform': 'android'});
+          } catch (_) {}
+        }
+      });
+      FirebaseMessaging.onMessage.listen((msg) {
+        if (!mounted) return;
+        final title = msg.notification?.title ?? 'Devasena';
+        final body = msg.notification?.body ?? '';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(body.isNotEmpty ? '$title: $body' : title)),
+        );
+        _load();
+      });
+    } catch (_) {}
   }
 
   Future<void> _load() async {

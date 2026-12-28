@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "527629643721",
+    "project_id": "devasena",
+    "storage_bucket": "devasena.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:527629643721:android:c24c56970011465f964218",
+        "android_client_info": {
+          "package_name": "in.co.finfriend.finfriend_customer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyA7kAwKhEoQCfRnDpGIA7NmjWTrxcUsEQQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
