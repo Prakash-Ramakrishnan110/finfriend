@@ -2,8 +2,10 @@
 include("admin-session-header.php");
 require_once("../library/NotificationService.php");
 require_once("../library/EmailService.php");
+require_once("../library/AppPushHelper.php");
 
 $notifier = new NotificationService($db_class);
+AppPushHelper::ensureTables($db_class);
 $msg = '';
 $err = '';
 
@@ -50,9 +52,33 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         } else {
             $err = (string)($res['error'] ?? 'Failed to send test email.');
         }
+    } elseif ($action === 'test_push' && $isSuperAdmin) {
+        $testCid = (int)($_POST['test_push_cid'] ?? 0);
+        if ($testCid <= 0) {
+            $err = 'Select a customer with a registered device.';
+        } else {
+            AppPushHelper::notifyCustomer($db_class, $testCid, 'Devasena Test Push', 'Your Firebase Push Notification is working!', 'general', false);
+            $fcmRes = AppPushHelper::sendFcmToCustomer($db_class, $testCid, 'Devasena Test Push', 'Your Firebase Push Notification is working!', 'general');
+            if ($fcmRes['ok']) {
+                $msg = 'Push notification sent to ' . (int)$fcmRes['sent'] . ' device(s) for Customer #' . $testCid . '.';
+            } else {
+                $err = 'Bell alert saved, but Firebase Push failed: ' . (string)$fcmRes['error'];
+            }
+        }
     }
 }
 $emailProvider = EmailService::activeProvider();
+$fcmRaw = trim(ff_env('FCM_SERVICE_ACCOUNT_JSON', ''));
+$fcmJson = $fcmRaw !== '' ? json_decode($fcmRaw, true) : null;
+$fcmConfigured = is_array($fcmJson) && !empty($fcmJson['project_id']);
+$pushDevices = $isSuperAdmin ? $db_class->fetchAllPrepared(
+    "SELECT cd.customer_id, c.name, c.mobileno, COUNT(*) AS dev_cnt, MAX(cd.updated_at) AS last_seen
+     FROM customer_devices cd
+     LEFT JOIN customer c ON c.customer_id = cd.customer_id
+     GROUP BY cd.customer_id, c.name, c.mobileno
+     ORDER BY last_seen DESC
+     LIMIT 50"
+) : [];
 
 $remindersEnabled = $notifier->getSetting('reminders_enabled', '1') === '1';
 $qStart = $notifier->getSetting('quiet_hours_start', '09:00');
@@ -116,6 +142,33 @@ $logs = $db_class->fetchAllPrepared(
               <input type="email" name="test_email_to" class="form-control" style="flex:1; min-width:220px;" placeholder="Enter email to send test message..." required>
               <button type="submit" class="ff-btn ff-btn-primary">Send Test Email</button>
             </form>
+          </section>
+
+          <section class="ff-card" style="margin-bottom:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+              <h2 style="margin:0; font-size:16px; font-weight:700;">App Push Notifications (Firebase FCM)</h2>
+              <span class="ff-badge <?= $fcmConfigured ? 'ff-badge-success' : 'ff-badge-warning' ?>">
+                <?= $fcmConfigured ? 'Configured: ' . htmlspecialchars((string)$fcmJson['project_id']) : 'FCM_SERVICE_ACCOUNT_JSON Missing' ?>
+              </span>
+            </div>
+            <p style="margin:0 0 12px; font-size:13px; color:var(--ff-muted);">
+              Registered customer devices: <strong><?= count($pushDevices) ?></strong>. (A device registers automatically when a customer opens APK v1.0.9+ and taps <strong>Allow</strong>.)
+            </p>
+            <?php if (count($pushDevices) > 0): ?>
+              <form method="post" action="" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+                <input type="hidden" name="action" value="test_push">
+                <select name="test_push_cid" class="form-select" style="flex:1; min-width:220px;" required>
+                  <?php foreach ($pushDevices as $pd): ?>
+                    <option value="<?= (int)$pd['customer_id'] ?>">
+                      <?= htmlspecialchars((string)($pd['name'] ?: ('Customer #' . $pd['customer_id']))) ?> (<?= htmlspecialchars((string)$pd['mobileno']) ?>) &mdash; <?= (int)$pd['dev_cnt'] ?> device(s)
+                    </option>
+                  <?php endforeach; ?>
+                </select>
+                <button type="submit" class="ff-btn ff-btn-primary">Send Test Push</button>
+              </form>
+            <?php else: ?>
+              <div class="ff-state ff-state-warning">No customer devices registered yet. Open APK v1.0.11 on your phone, log in as a customer, and tap Allow for notifications.</div>
+            <?php endif; ?>
           </section>
         <?php endif; ?>
 

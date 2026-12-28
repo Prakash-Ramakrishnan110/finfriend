@@ -148,28 +148,33 @@ class AppPushHelper
         return $accessToken;
     }
 
-    public static function sendFcmToCustomer(DatabaseClass $db, int $customerId, string $title, string $body, string $category = 'general'): void
+    public static function sendFcmToCustomer(DatabaseClass $db, int $customerId, string $title, string $body, string $category = 'general'): array
     {
         $rawSa = trim(ff_env('FCM_SERVICE_ACCOUNT_JSON', ''));
         if ($rawSa === '') {
-            return;
+            return ['ok' => false, 'sent' => 0, 'error' => 'FCM_SERVICE_ACCOUNT_JSON is not set in Railway Variables.'];
         }
         $sa = json_decode($rawSa, true);
         if (!is_array($sa) || empty($sa['project_id'])) {
-            return;
+            return ['ok' => false, 'sent' => 0, 'error' => 'FCM_SERVICE_ACCOUNT_JSON is not valid JSON.'];
+        }
+        if (!empty($sa['private_key']) && is_string($sa['private_key'])) {
+            $sa['private_key'] = str_replace('\n', "\n", $sa['private_key']);
         }
 
         $devices = $db->fetchAllPrepared("SELECT fcm_token FROM customer_devices WHERE customer_id = ?", [$customerId]);
         if (count($devices) === 0) {
-            return;
+            return ['ok' => false, 'sent' => 0, 'error' => 'No registered Android device token found for this customer yet.'];
         }
 
         $accessToken = self::getFcmAccessToken($sa);
         if ($accessToken === null) {
-            return;
+            return ['ok' => false, 'sent' => 0, 'error' => 'Could not obtain Google OAuth2 access token from service account JSON.'];
         }
 
         $url = 'https://fcm.googleapis.com/v1/projects/' . rawurlencode((string)$sa['project_id']) . '/messages:send';
+        $sent = 0;
+        $lastErr = '';
         foreach ($devices as $d) {
             $token = (string)$d['fcm_token'];
             if ($token === '') {
@@ -204,11 +209,18 @@ class AppPushHelper
             ]);
             $resp = curl_exec($ch);
             $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            $curlErr = curl_error($ch);
             curl_close($ch);
 
-            if ($code === 404 || (is_string($resp) && str_contains($resp, 'UNREGISTERED'))) {
-                $db->prepareAndExecute("DELETE FROM customer_devices WHERE fcm_token = ?", [$token]);
+            if ($code >= 200 && $code < 300) {
+                $sent++;
+            } else {
+                $lastErr = $curlErr !== '' ? $curlErr : "HTTP {$code}: " . (string)$resp;
+                if ($code === 404 || (is_string($resp) && str_contains($resp, 'UNREGISTERED'))) {
+                    $db->prepareAndExecute("DELETE FROM customer_devices WHERE fcm_token = ?", [$token]);
+                }
             }
         }
+        return ['ok' => $sent > 0, 'sent' => $sent, 'error' => $sent > 0 ? '' : $lastErr];
     }
 }
