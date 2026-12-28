@@ -9,10 +9,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.Location
+import android.location.LocationListener
 import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -23,6 +26,9 @@ class MainActivity : FlutterActivity() {
     private val locationChannel = "devasena/location"
     private val defaultChannelId = "devasena_default_v2"
     private val locationReqCode = 4021
+
+    private var pendingLocationResult: MethodChannel.Result? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -83,23 +89,14 @@ class MainActivity : FlutterActivity() {
         manager.notify(notifId, notification)
     }
 
-    private fun getLastKnownLocationMap(): Map<String, Double>? {
-        val hasFine = Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
-            checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-        val hasCoarse = Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
-            checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    private fun finishPendingLocation(map: Map<String, Double>?) {
+        val cb = pendingLocationResult ?: return
+        pendingLocationResult = null
+        mainHandler.post { cb.success(map) }
+    }
 
-        if (!hasFine && !hasCoarse) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                requestPermissions(
-                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
-                    locationReqCode
-                )
-            }
-            return null
-        }
-
-        return try {
+    private fun fetchFreshLocation() {
+        try {
             val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
             val providers = lm.getProviders(true)
             var best: Location? = null
@@ -109,13 +106,59 @@ class MainActivity : FlutterActivity() {
                     best = loc
                 }
             }
-            if (best != null) {
-                mapOf("lat" to best.latitude, "lng" to best.longitude)
-            } else {
-                null
+            // If we have a reasonably recent cached fix (within 5 minutes), return it immediately
+            if (best != null && (System.currentTimeMillis() - best.time) < 5 * 60 * 1000L) {
+                finishPendingLocation(mapOf("lat" to best.latitude, "lng" to best.longitude))
+                return
             }
+
+            // Otherwise request one fresh GPS / network fix with a 6-second timeout
+            val targetProvider = when {
+                providers.contains(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
+                providers.contains(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
+                providers.isNotEmpty() -> providers.first()
+                else -> null
+            }
+            if (targetProvider == null) {
+                finishPendingLocation(best?.let { mapOf("lat" to it.latitude, "lng" to it.longitude) })
+                return
+            }
+
+            var resolved = false
+            val listener = object : LocationListener {
+                override fun onLocationChanged(location: Location) {
+                    if (resolved) return
+                    resolved = true
+                    try { lm.removeUpdates(this) } catch (_: Exception) {}
+                    finishPendingLocation(mapOf("lat" to location.latitude, "lng" to location.longitude))
+                }
+                @Deprecated("Deprecated in Java")
+                override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+                override fun onProviderEnabled(provider: String) {}
+                override fun onProviderDisabled(provider: String) {}
+            }
+
+            lm.requestLocationUpdates(targetProvider, 0L, 0f, listener, Looper.getMainLooper())
+            mainHandler.postDelayed({
+                if (resolved) return@postDelayed
+                resolved = true
+                try { lm.removeUpdates(listener) } catch (_: Exception) {}
+                finishPendingLocation(best?.let { mapOf("lat" to it.latitude, "lng" to it.longitude) })
+            }, 6000L)
         } catch (_: Exception) {
-            null
+            finishPendingLocation(null)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == locationReqCode) {
+            val granted = grantResults.any { it == PackageManager.PERMISSION_GRANTED }
+            if (granted) {
+                fetchFreshLocation()
+            } else {
+                finishPendingLocation(null)
+            }
         }
     }
 
@@ -152,7 +195,27 @@ class MainActivity : FlutterActivity() {
         }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, locationChannel).setMethodCallHandler { call, result ->
             if (call.method == "getLocation") {
-                result.success(getLastKnownLocationMap())
+                if (pendingLocationResult != null) {
+                    result.success(null)
+                    return@setMethodCallHandler
+                }
+                pendingLocationResult = result
+                val hasFine = Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+                    checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                val hasCoarse = Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+                    checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                if (!hasFine && !hasCoarse) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                        requestPermissions(
+                            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                            locationReqCode
+                        )
+                    } else {
+                        fetchFreshLocation()
+                    }
+                } else {
+                    fetchFreshLocation()
+                }
             } else {
                 result.notImplemented()
             }
