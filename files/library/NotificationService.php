@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/databaseclass.php';
+require_once __DIR__ . '/AppPushHelper.php';
 
 /**
  * Official WhatsApp Business Platform & DLT HTTPS SMS Notification Service (Phase 4).
@@ -188,6 +189,11 @@ class NotificationService
             if ($tplKey !== null) {
                 $dedupeKey = $tplKey . ':' . $schedId . ':' . $today->format('Y-m-d');
                 if ($this->queueNotification($custId, $phone, $tplKey, $vars, $dedupeKey)) {
+                    $pushTitle = $tplKey === 'overdue_notice' ? 'Overdue Payment Reminder' : 'Upcoming Installment Reminder';
+                    $pushBody = $tplKey === 'overdue_notice'
+                        ? ('Your installment of ₹' . $vars['amount'] . ' (Due: ' . $due . ') is overdue by ' . ($vars['days'] ?? '1') . ' day(s). Pay now to avoid ₹70/day extra fine.')
+                        : ('Reminder: Installment of ₹' . $vars['amount'] . ' is due on ' . $due . '.');
+                    AppPushHelper::notifyCustomer($this->db, $custId, $pushTitle, $pushBody, 'payment', false);
                     $queued++;
                 }
             }

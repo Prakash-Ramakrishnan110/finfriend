@@ -2,6 +2,7 @@
 include("admin-session-header.php");
 require_once("../library/security_helper.php");
 require_once("../library/account_delete_helper.php");
+require_once("../library/AppPushHelper.php");
 
 $db_class->prepareAndExecute(
     "CREATE TABLE IF NOT EXISTS account_requests (
@@ -168,6 +169,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['reset_customer_pwd_id
                     $newCid = (int)$db_class->getPdo()->lastInsertId();
                     $db_class->prepareAndExecute("UPDATE account_requests SET status = 'approved' WHERE id = ?", [$reqId]);
                     ff_audit_log($db_class, $utype, $uid, 'account_request_approved', 'customer', $newCid, ['req_id' => $reqId, 'agent_id' => $agentId, 'branch_id' => $targetBranchId, 'must_change_password' => 1]);
+                    AppPushHelper::notifyCustomer(
+                        $db_class,
+                        $newCid,
+                        'Welcome to Devasena — Account Activated',
+                        "Your Devasena Passbook account is ready.\nUsername (Mobile): {$mob}\nTemporary Password: {$tempPwd}\nPlease sign in on the Devasena Android app and set your new password.",
+                        'account',
+                        true
+                    );
                     $reqNotice = "Customer account created for <strong>" . htmlspecialchars((string)$reqRow['name']) . "</strong> &mdash; "
                         . "App Username (Mobile): <code>" . htmlspecialchars($mob) . "</code> | "
                         . "Temporary Password: <code>" . htmlspecialchars($tempPwd) . "</code> "

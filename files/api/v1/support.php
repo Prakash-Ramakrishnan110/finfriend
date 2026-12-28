@@ -29,9 +29,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($subject === '' || $message === '') {
         ff_json_out(['ok' => false, 'error' => 'Subject and message are required.'], 422);
     }
+    $custRow = $db_class->fetchOnePrepared("SELECT branch_id FROM customer WHERE customer_id = ? LIMIT 1", [$cid]);
+    $branchId = (int)($custRow['branch_id'] ?? 0);
     $db_class->prepareAndExecute(
-        "INSERT INTO support_tickets (customer_id, subject, message, status) VALUES (?, ?, ?, 'open')",
-        [$cid, $subject, $message]
+        "INSERT INTO support_tickets (customer_id, sender_type, sender_id, branch_id, subject, message, status) VALUES (?, 'customer', ?, ?, ?, ?, 'open')",
+        [$cid, $cid, $branchId, $subject, $message]
     );
     ff_json_out(['ok' => true, 'ticket_id' => (int)$db_class->getPdo()->lastInsertId()]);
 }

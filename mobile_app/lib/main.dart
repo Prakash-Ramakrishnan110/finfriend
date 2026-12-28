@@ -1547,6 +1547,17 @@ class _PassbookShellState extends State<PassbookShell> {
               ),
               const Divider(height: 1),
               ListTile(
+                leading: const Icon(Icons.support_agent_outlined),
+                title: Text(_isTa ? 'உதவி & டிக்கெட்டுகள்' : 'Support Tickets'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => SupportTicketsScreen(initialTamil: _isTa)),
+                  );
+                },
+              ),
+              const Divider(height: 1),
+              ListTile(
                 leading: const Icon(Icons.description_outlined),
                 title: Text(_isTa ? 'கடன் ஒப்பந்தம் & கையொப்பம்' : 'Loan Agreement & Signature'),
                 trailing: const Icon(Icons.chevron_right),
@@ -1586,7 +1597,7 @@ class _PassbookShellState extends State<PassbookShell> {
         ),
         const SizedBox(height: 12),
         const Center(
-          child: Text('Devasena Passbook v1.0.10', style: TextStyle(fontSize: 11, color: DevasenaColors.muted)),
+          child: Text('Devasena Passbook v1.0.11', style: TextStyle(fontSize: 11, color: DevasenaColors.muted)),
         ),
         const SizedBox(height: 16),
         ElevatedButton.icon(
@@ -2705,6 +2716,228 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         },
                       ),
                     ),
+    );
+  }
+}
+
+class SupportTicketsScreen extends StatefulWidget {
+  final bool initialTamil;
+  const SupportTicketsScreen({super.key, this.initialTamil = false});
+
+  @override
+  State<SupportTicketsScreen> createState() => _SupportTicketsScreenState();
+}
+
+class _SupportTicketsScreenState extends State<SupportTicketsScreen> {
+  final _subjCtrl = TextEditingController();
+  final _msgCtrl = TextEditingController();
+  bool _loading = true;
+  bool _sending = false;
+  List<Map<String, dynamic>> _tickets = [];
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _subjCtrl.dispose();
+    _msgCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final res = await ApiClient.get('support.php');
+      if (!mounted) return;
+      if (res['ok'] == true && res['tickets'] is List) {
+        _tickets = (res['tickets'] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      } else {
+        _error = (res['error'] ?? 'Could not load tickets').toString();
+      }
+    } catch (e) {
+      _error = 'Network error: $e';
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _submit() async {
+    final subj = _subjCtrl.text.trim();
+    final msg = _msgCtrl.text.trim();
+    if (subj.isEmpty || msg.isEmpty) {
+      setState(() => _error = widget.initialTamil ? 'தலைப்பு மற்றும் செய்தியை உள்ளிடவும்.' : 'Please enter subject and message.');
+      return;
+    }
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    try {
+      final res = await ApiClient.post('support.php', {'subject': subj, 'message': msg});
+      if (!mounted) return;
+      if (res['ok'] == true) {
+        _subjCtrl.clear();
+        _msgCtrl.clear();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(widget.initialTamil ? 'டிக்கெட் அனுப்பப்பட்டது!' : 'Support ticket submitted!')),
+        );
+        _load();
+      } else {
+        setState(() => _error = (res['error'] ?? 'Could not submit ticket').toString());
+      }
+    } catch (e) {
+      setState(() => _error = 'Network error: $e');
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isTa = widget.initialTamil;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(isTa ? 'உதவி & டிக்கெட்டுகள்' : 'Support Tickets', style: const TextStyle(fontWeight: FontWeight.w800)),
+        actions: [
+          IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: DevasenaColors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: DevasenaColors.border),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(isTa ? 'புதிய உதவி டிக்கெட்' : 'New Support Ticket', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 10),
+                if (_error != null) ...[
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(color: const Color(0xFFFEE2E2), borderRadius: BorderRadius.circular(8)),
+                    child: Text(_error!, style: const TextStyle(color: DevasenaColors.danger, fontSize: 12, fontWeight: FontWeight.w600)),
+                  ),
+                ],
+                TextField(
+                  controller: _subjCtrl,
+                  decoration: InputDecoration(
+                    labelText: isTa ? 'தலைப்பு' : 'Subject',
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: _msgCtrl,
+                  maxLines: 3,
+                  decoration: InputDecoration(
+                    labelText: isTa ? 'உங்கள் கேள்வி / செய்தி' : 'Message',
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ElevatedButton(
+                  onPressed: _sending ? null : _submit,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: DevasenaColors.brandRed,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size.fromHeight(44),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                  child: _sending
+                      ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : Text(isTa ? 'அனுப்புக' : 'Submit Ticket', style: const TextStyle(fontWeight: FontWeight.w700)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(isTa ? 'முந்தைய டிக்கெட்டுகள்' : 'My Tickets', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+          const SizedBox(height: 8),
+          if (_loading)
+            const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator(color: DevasenaColors.brandRed)))
+          else if (_tickets.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: DevasenaColors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: DevasenaColors.border),
+              ),
+              child: Text(isTa ? 'டிக்கெட்டுகள் இல்லை.' : 'No support tickets yet.', style: const TextStyle(color: DevasenaColors.muted)),
+            )
+          else
+            ..._tickets.map((t) {
+              final reply = (t['admin_reply'] ?? '').toString().trim();
+              final st = (t['status'] ?? 'open').toString();
+              return Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: DevasenaColors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: DevasenaColors.border),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '#${t['ticket_id']} • ${t['subject']}',
+                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: st == 'resolved' ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            st.toUpperCase(),
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: st == 'resolved' ? DevasenaColors.success : const Color(0xFF92400E),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text((t['message'] ?? '').toString(), style: const TextStyle(fontSize: 13)),
+                    if (reply.isNotEmpty) ...[
+                      const Divider(height: 16),
+                      Text(
+                        '${isTa ? 'கிளை பதில்' : 'Branch Reply'}: $reply',
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: DevasenaColors.success),
+                      ),
+                    ],
+                  ],
+                ),
+              );
+            }),
+        ],
+      ),
     );
   }
 }

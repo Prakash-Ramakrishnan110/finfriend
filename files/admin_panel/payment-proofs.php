@@ -2,6 +2,7 @@
 include("admin-session-header.php");
 require_once("../library/audit_helper.php");
 require_once("../library/security_helper.php");
+require_once("../library/AppPushHelper.php");
 
 $db_class->prepareAndExecute(
     "CREATE TABLE IF NOT EXISTS payment_proofs (
@@ -48,6 +49,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'utr' => (string)$proof['utr_or_ref'],
                 'amount' => (float)$proof['amount'],
             ]);
+            AppPushHelper::notifyCustomer(
+                $db_class,
+                (int)$proof['customer_id'],
+                'Payment Verification Rejected',
+                'Your submitted payment reference (' . (string)$proof['utr_or_ref'] . ') could not be verified. Please check your UTR or contact your branch.',
+                'payment',
+                false
+            );
             $msg = 'Payment proof #' . $proofId . ' rejected.';
         } elseif ($act === 'approve') {
             $utr = trim((string)$proof['utr_or_ref']);
@@ -155,6 +164,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'amount' => $paidAmt,
                         'loan_schedule_id' => $lsid,
                     ]);
+                    AppPushHelper::notifyCustomer(
+                        $db_class,
+                        (int)$sched['customer_id'],
+                        'Payment Confirmed (₹' . number_format($paidAmt, 0) . ')',
+                        'Your payment of ₹' . number_format($paidAmt, 2) . ' (Ref: ' . $utr . ') has been verified and credited to your account.',
+                        'payment',
+                        true
+                    );
+                    if ($pendingMore === null && $ldid > 0) {
+                        AppPushHelper::notifyCustomer(
+                            $db_class,
+                            (int)$sched['customer_id'],
+                            'Loan Closed — No Dues Ready',
+                            'Congratulations! Your loan #' . (int)$sched['loan_id'] . ' is fully paid. Your No Dues Certificate is now available in Receipts.',
+                            'loan',
+                            true
+                        );
+                    }
                     $msg = 'Payment proof #' . $proofId . ' confirmed and installment #' . $lsid . ' marked Paid.';
                 } catch (Throwable $e) {
                     $db_class->rollback();
