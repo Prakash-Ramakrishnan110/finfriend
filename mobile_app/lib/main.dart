@@ -27,7 +27,6 @@ Future<void> main() async {
 }
 
 class AppPushState {
-  static String status = 'Checking push notifications...';
   static bool registered = false;
 }
 
@@ -301,28 +300,15 @@ class _PassbookShellState extends State<PassbookShell> {
       final fm = FirebaseMessaging.instance;
       final settings = await fm.requestPermission(alert: true, badge: true, sound: true);
       if (settings.authorizationStatus == AuthorizationStatus.denied) {
-        if (mounted) {
-          setState(() => AppPushState.status = 'Push blocked: allow Notifications in Phone Settings');
-        }
         return;
       }
       final token = await fm.getToken();
       if (token == null || token.isEmpty) {
-        if (mounted) {
-          setState(() => AppPushState.status = 'Push error: empty FCM token');
-        }
         return;
       }
       final regRes = await ApiClient.post('register_device.php', {'fcm_token': token, 'platform': 'android'});
       if (regRes['ok'] == true) {
         AppPushState.registered = true;
-        if (mounted) {
-          setState(() => AppPushState.status = 'Push notifications: Active');
-        }
-      } else {
-        if (mounted) {
-          setState(() => AppPushState.status = 'Push sync failed: ${regRes['error'] ?? 'unknown'}');
-        }
       }
       fm.onTokenRefresh.listen((newToken) async {
         if (newToken.isNotEmpty) {
@@ -340,11 +326,7 @@ class _PassbookShellState extends State<PassbookShell> {
         );
         _load();
       });
-    } catch (e) {
-      if (mounted) {
-        setState(() => AppPushState.status = 'Push error: $e');
-      }
-    }
+    } catch (_) {}
   }
 
   Future<void> _load() async {
@@ -1632,18 +1614,7 @@ class _PassbookShellState extends State<PassbookShell> {
         ),
         const SizedBox(height: 12),
         const Center(
-          child: Text('Devasena Passbook v1.0.14', style: TextStyle(fontSize: 11, color: DevasenaColors.muted)),
-        ),
-        const SizedBox(height: 4),
-        Center(
-          child: Text(
-            AppPushState.status,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 11,
-              color: AppPushState.registered ? DevasenaColors.success : DevasenaColors.danger,
-            ),
-          ),
+          child: Text('Devasena Passbook v1.0.15', style: TextStyle(fontSize: 11, color: DevasenaColors.muted)),
         ),
         const SizedBox(height: 16),
         ElevatedButton.icon(
@@ -2640,28 +2611,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       final fm = FirebaseMessaging.instance;
       final settings = await fm.requestPermission(alert: true, badge: true, sound: true);
       if (settings.authorizationStatus == AuthorizationStatus.denied) {
-        if (mounted) {
-          setState(() => AppPushState.status = 'Push blocked: allow Notifications in Phone Settings');
-        }
         return;
       }
       final token = await fm.getToken();
       if (token == null || token.isEmpty) {
-        if (mounted) {
-          setState(() => AppPushState.status = 'Push error: empty FCM token');
-        }
         return;
       }
       final regRes = await ApiClient.post('register_device.php', {'fcm_token': token, 'platform': 'android'});
       if (regRes['ok'] == true) {
         AppPushState.registered = true;
-        if (mounted) {
-          setState(() => AppPushState.status = 'Push notifications: Active');
-        }
-      } else {
-        if (mounted) {
-          setState(() => AppPushState.status = 'Push sync failed: ${regRes['error'] ?? 'unknown'}');
-        }
       }
       fm.onTokenRefresh.listen((newToken) async {
         if (newToken.isNotEmpty) {
@@ -2679,11 +2637,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         );
         _load();
       });
-    } catch (e) {
-      if (mounted) {
-        setState(() => AppPushState.status = 'Push error: $e');
-      }
-    }
+    } catch (_) {}
   }
 
   Future<void> _load() async {
