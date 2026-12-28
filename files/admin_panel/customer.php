@@ -407,15 +407,24 @@ function ff_mask_aadhaar(string $aadhaar): string
             <div class="ff-table-wrap">
               <table class="ff-table">
                 <thead>
-                  <tr><th>#</th><th>Customer</th><th>Agent</th><th>Mobile</th><th>Aadhaar</th><th>Status</th><th>Actions</th></tr>
+                  <tr>
+                    <th style="width:44px;">#</th>
+                    <th>Customer</th>
+                    <th style="width:210px;">Agent</th>
+                    <th style="width:230px;">Status</th>
+                    <th style="width:290px;">Actions</th>
+                  </tr>
                 </thead>
                 <tbody>
                   <?php foreach ($appRequests as $ar): ?>
                     <tr style="background:rgba(220,38,38,0.03);">
                       <td data-label="#"><strong>#REQ-<?= (int)$ar['id'] ?></strong></td>
                       <td data-label="Customer">
-                        <strong><?= htmlspecialchars((string)$ar['name']) ?></strong>
-                        <div style="font-size:12px; color:var(--ff-muted);">
+                        <strong style="font-size:14px; color:var(--ff-black);"><?= htmlspecialchars((string)$ar['name']) ?></strong>
+                        <div style="font-size:12px; color:var(--ff-muted); margin-top:2px;">
+                          <?= htmlspecialchars((string)$ar['mobileno']) ?> &middot; Aadhaar <?= htmlspecialchars(ff_mask_aadhaar((string)$ar['aadhar_no'])) ?>
+                        </div>
+                        <div style="font-size:11px; color:var(--ff-muted); margin-top:2px;">
                           <?php if (!empty($ar['district_name'])): ?>
                             <?= htmlspecialchars((string)$ar['district_name']) ?><?php if (!empty($ar['branch_name']) && $ar['branch_name'] !== $ar['district_name']): ?> (<?= htmlspecialchars((string)$ar['branch_name']) ?>)<?php endif; ?> &middot;
                           <?php endif; ?>
@@ -423,29 +432,27 @@ function ff_mask_aadhaar(string $aadhaar): string
                         </div>
                       </td>
                       <td data-label="Agent">
-                        <select name="agent_id" form="approveReqForm<?= (int)$ar['id'] ?>" class="form-select" style="width:auto; min-width:140px; min-height:30px; font-size:12px;" required>
+                        <select name="agent_id" form="approveReqForm<?= (int)$ar['id'] ?>" class="form-select" style="width:100%; min-height:34px; font-size:12px;" required>
                           <option value="">-- Assign Agent --</option>
                           <?php foreach ($branchAgents as $ag): ?>
                             <option value="<?= (int)$ag['agent_id'] ?>"><?= htmlspecialchars((string)$ag['name']) ?></option>
                           <?php endforeach; ?>
                         </select>
                       </td>
-                      <td data-label="Mobile"><?= htmlspecialchars((string)$ar['mobileno']) ?></td>
-                      <td data-label="Aadhaar"><?= htmlspecialchars(ff_mask_aadhaar((string)$ar['aadhar_no'])) ?></td>
-                      <td data-label="Status"><span class="ff-badge ff-badge-warning">App Request</span></td>
+                      <td data-label="Status"><span class="ff-badge ff-badge-warning">New App Request</span></td>
                       <td data-label="Actions">
-                        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+                        <div style="display:flex; gap:6px; flex-wrap:nowrap; align-items:center;">
                           <form id="approveReqForm<?= (int)$ar['id'] ?>" method="post" action="" style="display:inline;">
                             <?= ff_csrf_field() ?>
                             <input type="hidden" name="req_id" value="<?= (int)$ar['id'] ?>">
                             <input type="hidden" name="req_action" value="approve">
-                            <button type="submit" class="ff-btn ff-btn-success" style="min-height:34px; padding:4px 10px; font-size:13px;">Approve &amp; Create</button>
+                            <button type="submit" class="ff-btn ff-btn-success" style="min-height:34px; padding:4px 10px; font-size:12px; white-space:nowrap;">Approve</button>
                           </form>
                           <form method="post" action="" style="display:inline;">
                             <?= ff_csrf_field() ?>
                             <input type="hidden" name="req_id" value="<?= (int)$ar['id'] ?>">
                             <input type="hidden" name="req_action" value="reject">
-                            <button type="submit" class="ff-btn ff-btn-outline" style="min-height:34px; padding:4px 10px; font-size:13px; color:var(--ff-danger);">Reject</button>
+                            <button type="submit" class="ff-btn ff-btn-outline" style="min-height:34px; padding:4px 10px; font-size:12px; color:var(--ff-danger); white-space:nowrap;">Reject</button>
                           </form>
                         </div>
                       </td>
@@ -456,11 +463,14 @@ function ff_mask_aadhaar(string $aadhaar): string
                       $pSts = $c['pan_verification_status'];
                       $bSts = $c['bank_verification_status'];
                       if ($aSts === 'Y' && $pSts === 'Y' && $bSts === 'Y') {
-                          $kycBadge = '<span class="ff-badge ff-badge-success">Approved</span>';
+                          $kycLabel = 'Approved';
+                          $kycCls = 'ff-badge-success';
                       } elseif ($aSts === 'R' || $pSts === 'R' || $bSts === 'R') {
-                          $kycBadge = '<span class="ff-badge ff-badge-danger">Rejected</span>';
+                          $kycLabel = 'Rejected';
+                          $kycCls = 'ff-badge-danger';
                       } else {
-                          $kycBadge = '<span class="ff-badge ff-badge-warning">Pending</span>';
+                          $kycLabel = 'Pending';
+                          $kycCls = 'ff-badge-warning';
                       }
                       $cidHash = md5((string)$c['customer_id']);
                       $hasLoggedIn = ((int)($c['app_token_cnt'] ?? 0) > 0) || ((int)($c['must_change_password'] ?? 1) === 0);
@@ -471,56 +481,60 @@ function ff_mask_aadhaar(string $aadhaar): string
                           : 'WARNING: Agreement is NOT signed yet. Submit loan request anyway?';
                   ?>
                     <tr>
-                      <td data-label="#"><?= $idx + 1 ?></td>
-                      <td data-label="Customer"><strong><?= htmlspecialchars((string)$c['name']) ?></strong></td>
+                      <td data-label="#" style="color:var(--ff-muted); font-size:13px;"><?= $idx + 1 ?></td>
+                      <td data-label="Customer">
+                        <strong style="font-size:14px; color:var(--ff-black);"><?= htmlspecialchars((string)$c['name']) ?></strong>
+                        <div style="font-size:12px; color:var(--ff-muted); margin-top:3px; white-space:nowrap;">
+                          <?= htmlspecialchars((string)$c['mobileno']) ?> &middot; <?= htmlspecialchars(ff_mask_aadhaar((string)$c['aadhar_card_no'])) ?>
+                        </div>
+                      </td>
                       <td data-label="Agent">
-                        <form method="post" action="" style="display:flex; gap:4px; align-items:center; flex-wrap:wrap;">
+                        <form method="post" action="" style="display:flex; gap:6px; align-items:center; flex-wrap:nowrap;">
                           <?= ff_csrf_field() ?>
                           <input type="hidden" name="reassign_cid" value="<?= (int)$c['customer_id'] ?>">
-                          <select name="new_agent_id" class="form-select" style="width:auto; min-width:130px; min-height:30px; font-size:12px;">
+                          <select name="new_agent_id" class="form-select" style="flex:1; min-width:110px; min-height:34px; font-size:12px; padding:4px 24px 4px 8px;">
                             <?php foreach ($branchAgents as $ag): ?>
                               <option value="<?= (int)$ag['agent_id'] ?>" <?= (int)($c['agent_id'] ?? 0) === (int)$ag['agent_id'] ? 'selected' : '' ?>><?= htmlspecialchars((string)$ag['name']) ?></option>
                             <?php endforeach; ?>
                           </select>
-                          <button type="submit" class="ff-btn ff-btn-outline" style="min-height:30px; padding:2px 8px; font-size:12px;">Assign</button>
+                          <button type="submit" class="ff-btn ff-btn-outline" style="min-height:34px; padding:4px 10px; font-size:12px; white-space:nowrap;">Save</button>
                         </form>
                       </td>
-                      <td data-label="Mobile"><?= htmlspecialchars((string)$c['mobileno']) ?></td>
-                      <td data-label="Aadhaar"><?= htmlspecialchars(ff_mask_aadhaar((string)$c['aadhar_card_no'])) ?></td>
                       <td data-label="Status">
-                        <div style="display:flex; gap:4px; flex-wrap:wrap; align-items:center;">
-                          <?= $kycBadge ?>
-                          <?php if ($hasLoggedIn): ?>
-                            <span class="ff-badge ff-badge-success">App Logged In</span>
-                          <?php else: ?>
-                            <span class="ff-badge ff-badge-warning">Pending Login</span>
-                          <?php endif; ?>
-                          <?php if ($hasAgreement): ?>
-                            <a href="view-agreement.php?cid=<?= (int)$c['customer_id'] ?>" class="ff-badge ff-badge-success" style="text-decoration:none;">Signed</a>
-                          <?php else: ?>
-                            <span class="ff-badge ff-badge-warning">Not Signed</span>
-                          <?php endif; ?>
+                        <div style="display:grid; grid-template-columns:46px auto; row-gap:4px; column-gap:6px; align-items:center; font-size:11px;">
+                          <span style="color:var(--ff-muted); font-weight:600;">KYC</span>
+                          <div><span class="ff-badge <?= $kycCls ?>" style="font-size:11px; padding:2px 8px;"><?= $kycLabel ?></span></div>
+                          <span style="color:var(--ff-muted); font-weight:600;">App</span>
+                          <div><span class="ff-badge <?= $hasLoggedIn ? 'ff-badge-success' : 'ff-badge-warning' ?>" style="font-size:11px; padding:2px 8px;"><?= $hasLoggedIn ? 'Logged In' : 'Pending' ?></span></div>
+                          <span style="color:var(--ff-muted); font-weight:600;">Agree</span>
+                          <div>
+                            <?php if ($hasAgreement): ?>
+                              <a href="view-agreement.php?cid=<?= (int)$c['customer_id'] ?>" class="ff-badge ff-badge-success" style="font-size:11px; padding:2px 8px; text-decoration:none;">Signed &nearr;</a>
+                            <?php else: ?>
+                              <span class="ff-badge ff-badge-warning" style="font-size:11px; padding:2px 8px;">Not Signed</span>
+                            <?php endif; ?>
+                          </div>
                         </div>
                       </td>
                       <td data-label="Actions">
-                        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                          <a href="view-customer.php?cid=<?= $cidHash ?>" class="ff-btn ff-btn-outline" style="min-height:34px; padding:4px 10px; font-size:13px;">View</a>
-                          <a href="edit-customer.php?cid=<?= $cidHash ?>" class="ff-btn ff-btn-primary" style="min-height:34px; padding:4px 10px; font-size:13px;">Edit</a>
+                        <div style="display:flex; gap:6px; flex-wrap:nowrap; align-items:center;">
+                          <a href="view-customer.php?cid=<?= $cidHash ?>" class="ff-btn ff-btn-outline" style="min-height:34px; padding:4px 10px; font-size:12px; white-space:nowrap;">View</a>
+                          <a href="edit-customer.php?cid=<?= $cidHash ?>" class="ff-btn ff-btn-primary" style="min-height:34px; padding:4px 10px; font-size:12px; white-space:nowrap;">Edit</a>
                           <?php if (($c['active_sts'] ?? '') === 'Y'): ?>
                             <?php if ($hasPendingLoan): ?>
-                              <a href="loan-request.php" class="ff-btn ff-btn-outline" style="min-height:34px; padding:4px 10px; font-size:13px;">Loan Pending</a>
+                              <a href="loan-request.php" class="ff-btn ff-btn-outline" style="min-height:34px; padding:4px 10px; font-size:12px; white-space:nowrap;">Pending</a>
                             <?php else: ?>
                               <form method="post" action="" style="display:inline;" onsubmit="return confirm(<?= htmlspecialchars(json_encode($loanConfirmMsg), ENT_QUOTES, 'UTF-8') ?>);">
                                 <?= ff_csrf_field() ?>
                                 <input type="hidden" name="request_loan_cid" value="<?= (int)$c['customer_id'] ?>">
-                                <button type="submit" class="ff-btn ff-btn-success" style="min-height:34px; padding:4px 10px; font-size:13px;">+ Loan</button>
+                                <button type="submit" class="ff-btn ff-btn-success" style="min-height:34px; padding:4px 10px; font-size:12px; white-space:nowrap;">+ Loan</button>
                               </form>
                             <?php endif; ?>
                           <?php endif; ?>
                           <form method="post" action="" style="display:inline;" onsubmit="return confirm('Generate a new temporary password for this customer?');">
                             <?= ff_csrf_field() ?>
                             <input type="hidden" name="reset_customer_pwd_id" value="<?= (int)$c['customer_id'] ?>">
-                            <button type="submit" class="ff-btn ff-btn-outline" style="min-height:34px; padding:4px 10px; font-size:13px;">Reset Password</button>
+                            <button type="submit" class="ff-btn ff-btn-outline" title="Reset Password" style="min-height:34px; padding:4px 10px; font-size:12px; white-space:nowrap;">Reset</button>
                           </form>
                           <?php if ($isSuperAdmin): ?>
                             <form method="post" action="" style="display:inline;" onsubmit="return confirm('Delete this customer? If they have loan history, they will be deactivated instead.');">
