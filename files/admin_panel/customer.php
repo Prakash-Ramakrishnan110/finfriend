@@ -47,6 +47,7 @@ if (!empty($_SESSION['ff_new_cust_notice'])) {
     unset($_SESSION['ff_new_cust_notice']);
 }
 $reqErr = '';
+$errReqId = 0;
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['request_loan_cid'])) {
     if (!ff_verify_csrf()) {
         $reqErr = 'Invalid or expired form token. Please refresh and try again.';
@@ -202,7 +203,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['request_loan_cid'])) 
                 $reqNotice = "Account request #REQ-{$reqId} marked as rejected.";
             } elseif ($reqAction === 'approve') {
                 $mob = (string)$reqRow['mobileno'];
-                $dup = $db_class->fetchOnePrepared("SELECT customer_id FROM customer WHERE mobileno = ? AND deleted_at IS NULL LIMIT 1", [$mob]);
+                $dup = $db_class->fetchOnePrepared("SELECT customer_id, name FROM customer WHERE mobileno = ? AND deleted_at IS NULL LIMIT 1", [$mob]);
                 $selectedAgentId = (int)($_POST['agent_id'] ?? 0);
                 $agentRow = $selectedAgentId > 0
                     ? $db_class->fetchOnePrepared(
@@ -211,8 +212,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['request_loan_cid'])) 
                     )
                     : null;
                 if ($dup !== null) {
-                    $reqErr = "Customer with mobile {$mob} already exists.";
+                    $errReqId = $reqId;
+                    $dupName = trim((string)($dup['name'] ?? 'an existing customer'));
+                    $reqErr = "Cannot approve: Mobile {$mob} is already registered to {$dupName}. Click Reject to remove this duplicate request.";
                 } elseif ($agentRow === null) {
+                    $errReqId = $reqId;
                     $reqErr = "Please select a valid active Agent in your district before approving.";
                 } else {
                     try {
@@ -468,6 +472,9 @@ function ff_mask_aadhaar(string $aadhaar): string
                       </form>
                     </div>
                   </div>
+                  <?php if ($errReqId === (int)$ar['id'] && $reqErr !== ''): ?>
+                    <div class="ff-state ff-state-danger" style="margin-top:10px; padding:8px 12px; font-size:13px;"><?= htmlspecialchars($reqErr) ?></div>
+                  <?php endif; ?>
                 </div>
               <?php endforeach; ?>
             </div>
