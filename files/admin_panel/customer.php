@@ -193,7 +193,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['request_loan_cid'])) 
                 ff_deny_access($db_class, $utype, (int)$uid, 'Account request belongs to another district.', 'account_requests', $reqId);
             }
         }
-        if ($reqRow !== null) {
+        if ($reqRow === null) {
+            $reqErr = "Account request #REQ-{$reqId} was not found or has already been processed.";
+        } else {
             if ($reqAction === 'reject') {
                 $db_class->prepareAndExecute("UPDATE account_requests SET status = 'rejected' WHERE id = ?", [$reqId]);
                 ff_audit_log($db_class, $utype, $uid, 'account_request_rejected', 'account_requests', $reqId, []);
@@ -417,9 +419,64 @@ function ff_mask_aadhaar(string $aadhaar): string
           </form>
         </section>
 
+        <?php if (count($appRequests) > 0): ?>
+          <section class="ff-card" style="margin-bottom:16px; border:1px solid #FECACA; background:#FFFDFD;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+              <h2 style="margin:0; font-size:15px; font-weight:700; color:var(--ff-black);">Pending App Account Requests (<?= count($appRequests) ?>)</h2>
+              <span class="ff-badge ff-badge-warning">Action Required</span>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:10px;">
+              <?php foreach ($appRequests as $ar): ?>
+                <div style="border:1px solid var(--ff-border); border-radius:10px; padding:12px 14px; background:#FFFFFF;">
+                  <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px;">
+                    <div style="min-width:200px; flex:1;">
+                      <div style="font-size:14px; font-weight:700; color:var(--ff-black);">
+                        #REQ-<?= (int)$ar['id'] ?> &middot; <?= htmlspecialchars((string)$ar['name']) ?>
+                      </div>
+                      <div style="font-size:12px; color:var(--ff-muted); margin-top:3px;">
+                        Mobile: <strong><?= htmlspecialchars((string)$ar['mobileno']) ?></strong> &middot; Aadhaar: <?= htmlspecialchars(ff_mask_aadhaar((string)$ar['aadhar_no'])) ?>
+                        <?php if (!empty($ar['email_id'])): ?> &middot; <?= htmlspecialchars((string)$ar['email_id']) ?><?php endif; ?>
+                      </div>
+                      <div style="font-size:12px; color:var(--ff-muted); margin-top:2px;">
+                        <?php if (!empty($ar['district_name'])): ?>
+                          <?= htmlspecialchars((string)$ar['district_name']) ?><?php if (!empty($ar['branch_name']) && $ar['branch_name'] !== $ar['district_name']): ?> (<?= htmlspecialchars((string)$ar['branch_name']) ?>)<?php endif; ?> &middot;
+                        <?php endif; ?>
+                        <?= htmlspecialchars((string)$ar['address']) ?> (<?= htmlspecialchars((string)$ar['pincode']) ?>)
+                        <?php if (!empty($ar['signup_lat']) && !empty($ar['signup_lng'])): ?>
+                          &middot; <a href="https://maps.google.com/?q=<?= urlencode((string)$ar['signup_lat'] . ',' . (string)$ar['signup_lng']) ?>" target="_blank" rel="noopener" style="color:#B45309; font-weight:600;">Signup GPS &nearr;</a>
+                        <?php endif; ?>
+                      </div>
+                    </div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                      <form method="post" action="customer.php" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                        <?= ff_csrf_field() ?>
+                        <input type="hidden" name="req_id" value="<?= (int)$ar['id'] ?>">
+                        <input type="hidden" name="req_action" value="approve">
+                        <select name="agent_id" class="form-select" style="width:auto; min-width:155px; min-height:36px; font-size:13px;" required>
+                          <option value="">-- Assign Agent --</option>
+                          <?php foreach ($branchAgents as $ag): ?>
+                            <option value="<?= (int)$ag['agent_id'] ?>"><?= htmlspecialchars((string)$ag['name']) ?></option>
+                          <?php endforeach; ?>
+                        </select>
+                        <button type="submit" class="ff-btn ff-btn-success" style="min-height:36px; padding:6px 14px; font-size:13px; white-space:nowrap;">Approve</button>
+                      </form>
+                      <form method="post" action="customer.php" style="display:inline;" onsubmit="return confirm('Reject this account request?');">
+                        <?= ff_csrf_field() ?>
+                        <input type="hidden" name="req_id" value="<?= (int)$ar['id'] ?>">
+                        <input type="hidden" name="req_action" value="reject">
+                        <button type="submit" class="ff-btn ff-btn-outline" style="min-height:36px; padding:6px 12px; font-size:13px; color:var(--ff-danger); white-space:nowrap;">Reject</button>
+                      </form>
+                    </div>
+                  </div>
+                </div>
+              <?php endforeach; ?>
+            </div>
+          </section>
+        <?php endif; ?>
+
         <section class="ff-card">
-          <?php if (count($customers) === 0 && count($appRequests) === 0): ?>
-            <div class="ff-state ff-state-empty">No customers or app requests match your filter.</div>
+          <?php if (count($customers) === 0): ?>
+            <div class="ff-state ff-state-empty"><?= count($appRequests) > 0 ? 'No approved customers match your filter yet.' : 'No customers or app requests match your filter.' ?></div>
           <?php else: ?>
             <div class="ff-table-wrap">
               <table class="ff-table">
@@ -433,51 +490,6 @@ function ff_mask_aadhaar(string $aadhaar): string
                   </tr>
                 </thead>
                 <tbody>
-                  <?php foreach ($appRequests as $ar): ?>
-                    <tr style="background:rgba(220,38,38,0.03);">
-                      <td data-label="#"><strong>#REQ-<?= (int)$ar['id'] ?></strong></td>
-                      <td data-label="Customer">
-                        <div style="text-align:inherit;">
-                          <strong style="font-size:14px; color:var(--ff-black); display:block;"><?= htmlspecialchars((string)$ar['name']) ?></strong>
-                          <div style="font-size:12px; color:var(--ff-muted); margin-top:2px;">
-                            <?= htmlspecialchars((string)$ar['mobileno']) ?> &middot; Aadhaar <?= htmlspecialchars(ff_mask_aadhaar((string)$ar['aadhar_no'])) ?>
-                          </div>
-                          <div style="font-size:11px; color:var(--ff-muted); margin-top:2px;">
-                            <?php if (!empty($ar['district_name'])): ?>
-                              <?= htmlspecialchars((string)$ar['district_name']) ?><?php if (!empty($ar['branch_name']) && $ar['branch_name'] !== $ar['district_name']): ?> (<?= htmlspecialchars((string)$ar['branch_name']) ?>)<?php endif; ?> &middot;
-                            <?php endif; ?>
-                            <?= htmlspecialchars((string)$ar['address']) ?> (<?= htmlspecialchars((string)$ar['pincode']) ?>)
-                          </div>
-                        </div>
-                      </td>
-                      <td data-label="Agent">
-                        <select id="agentSel<?= (int)$ar['id'] ?>" class="form-select" style="width:100%; min-height:34px; font-size:12px;">
-                          <option value="">-- Assign Agent --</option>
-                          <?php foreach ($branchAgents as $ag): ?>
-                            <option value="<?= (int)$ag['agent_id'] ?>"><?= htmlspecialchars((string)$ag['name']) ?></option>
-                          <?php endforeach; ?>
-                        </select>
-                      </td>
-                      <td data-label="Status"><span class="ff-badge ff-badge-warning">New App Request</span></td>
-                      <td data-label="Actions">
-                        <div style="display:flex; gap:6px; flex-wrap:nowrap; align-items:center;">
-                          <form id="approveReqForm<?= (int)$ar['id'] ?>" method="post" action="" style="display:inline;" onsubmit="var s=document.getElementById('agentSel<?= (int)$ar['id'] ?>'); if(!s || !s.value){ alert('Please select an Agent first before approving.'); if(s) s.focus(); return false; } document.getElementById('hiddenAgent<?= (int)$ar['id'] ?>').value=s.value; return true;">
-                            <?= ff_csrf_field() ?>
-                            <input type="hidden" name="req_id" value="<?= (int)$ar['id'] ?>">
-                            <input type="hidden" name="req_action" value="approve">
-                            <input type="hidden" name="agent_id" id="hiddenAgent<?= (int)$ar['id'] ?>" value="">
-                            <button type="submit" class="ff-btn ff-btn-success" style="min-height:34px; padding:4px 10px; font-size:12px; white-space:nowrap;">Approve</button>
-                          </form>
-                          <form method="post" action="" style="display:inline;">
-                            <?= ff_csrf_field() ?>
-                            <input type="hidden" name="req_id" value="<?= (int)$ar['id'] ?>">
-                            <input type="hidden" name="req_action" value="reject">
-                            <button type="submit" class="ff-btn ff-btn-outline" style="min-height:34px; padding:4px 10px; font-size:12px; color:var(--ff-danger); white-space:nowrap;">Reject</button>
-                          </form>
-                        </div>
-                      </td>
-                    </tr>
-                  <?php endforeach; ?>
                   <?php foreach ($customers as $idx => $c):
                       $aSts = $c['aadhar_card_verification_status'];
                       $pSts = $c['pan_verification_status'];
