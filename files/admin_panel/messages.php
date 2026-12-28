@@ -1,9 +1,11 @@
 <?php
 include("admin-session-header.php");
 require_once("../library/NotificationService.php");
+require_once("../library/EmailService.php");
 
 $notifier = new NotificationService($db_class);
 $msg = '';
+$err = '';
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $action = (string)($_POST['action'] ?? '');
@@ -36,8 +38,21 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     } elseif ($action === 'queue_reminders') {
         $cnt = $notifier->queueDueReminders();
         $msg = "Queued $cnt reminder(s) for eligible pending schedules.";
+    } elseif ($action === 'test_email' && $isSuperAdmin) {
+        $testTo = trim((string)($_POST['test_email_to'] ?? ''));
+        $html = EmailService::buildBrandedHtml(
+            'Devasena Email Integration Test',
+            '<p>Hello,</p><p>Your <strong>Devasena</strong> branded email integration is working cleanly! Customers will receive loan approvals, payment updates, and support replies with this header.</p>'
+        );
+        $res = EmailService::send($testTo, 'Devasena Test', 'Devasena Email Test', $html, 'Your Devasena email integration is working!');
+        if ($res['ok']) {
+            $msg = 'Test email sent successfully to ' . $testTo . ' via ' . strtoupper((string)($res['provider'] ?? 'email')) . '.';
+        } else {
+            $err = (string)($res['error'] ?? 'Failed to send test email.');
+        }
     }
 }
+$emailProvider = EmailService::activeProvider();
 
 $remindersEnabled = $notifier->getSetting('reminders_enabled', '1') === '1';
 $qStart = $notifier->getSetting('quiet_hours_start', '09:00');
@@ -80,6 +95,28 @@ $logs = $db_class->fetchAllPrepared(
 
         <?php if ($msg !== ''): ?>
           <div class="ff-state ff-state-success" style="margin-bottom:14px;"><?= htmlspecialchars($msg) ?></div>
+        <?php endif; ?>
+        <?php if ($err !== ''): ?>
+          <div class="ff-state ff-state-danger" style="margin-bottom:14px;"><?= htmlspecialchars($err) ?></div>
+        <?php endif; ?>
+
+        <?php if ($isSuperAdmin): ?>
+          <section class="ff-card" style="margin-bottom:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+              <h2 style="margin:0; font-size:16px; font-weight:700;">Email Integration (Gmail / Brevo Free)</h2>
+              <span class="ff-badge <?= $emailProvider !== 'none' ? 'ff-badge-success' : 'ff-badge-warning' ?>">
+                <?= $emailProvider === 'brevo' ? 'Active: Brevo Free API' : ($emailProvider === 'smtp' ? 'Active: Gmail / SMTP' : 'Not Configured') ?>
+              </span>
+            </div>
+            <p style="margin:0 0 12px; font-size:13px; color:var(--ff-muted);">
+              To enable free emails, add either <code>BREVO_API_KEY</code> + <code>MAIL_FROM_EMAIL</code> (300/day free, recommended on Railway) or <code>SMTP_USER</code> + <code>SMTP_PASS</code> (your Gmail + 16-digit App Password) in <strong>Railway &rarr; Variables</strong>.
+            </p>
+            <form method="post" action="" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+              <input type="hidden" name="action" value="test_email">
+              <input type="email" name="test_email_to" class="form-control" style="flex:1; min-width:220px;" placeholder="Enter email to send test message..." required>
+              <button type="submit" class="ff-btn ff-btn-primary">Send Test Email</button>
+            </form>
+          </section>
         <?php endif; ?>
 
         <section class="ff-card" style="margin-bottom:16px;">

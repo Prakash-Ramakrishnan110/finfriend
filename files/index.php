@@ -443,7 +443,7 @@ $apkSizeMb = $apkExists ? number_format(filesize($apkAbs) / (1024 * 1024), 1) . 
         Customers sign in only via the <strong>Devasena Android App</strong>.
         <div style="margin-top:10px; display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
           <?php if ($apkExists): ?>
-            <a href="downloads/devasena-passbook.apk?v=1.0.7" download="devasena-passbook-v1.0.7.apk"
+            <a href="downloads/devasena-passbook.apk?v=1.0.8" download="devasena-passbook-v1.0.8.apk"
               class="ff-btn ff-btn-outline ff-btn-sm">
               Download Customer APK<?= $apkSizeMb !== '' ? ' (' . htmlspecialchars($apkSizeMb) . ')' : '' ?>
             </a>

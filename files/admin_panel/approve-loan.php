@@ -91,12 +91,20 @@ try {
     ff_audit_log($db_class, $utype, (int)$uid, 'loan_approved_disbursed', 'loan_disbursed', $ldid, ['loan_id' => $lid, 'amount' => $da]);
 
     require_once("../library/NotificationService.php");
+    require_once("../library/AppPushHelper.php");
     $custRow = $db_class->fetchOnePrepared("SELECT name, mobileno FROM customer WHERE customer_id = ? LIMIT 1", [$cid]);
     if ($custRow !== null) {
         $notifier = new NotificationService($db_class);
         $vars = ['name' => (string)$custRow['name'], 'loan_id' => (string)$lid, 'amount' => number_format($da, 2, '.', '')];
         $notifier->queueNotification((int)$cid, (string)$custRow['mobileno'], 'loan_approved', $vars, 'loan_approved:' . $loan_rid);
         $notifier->queueNotification((int)$cid, (string)$custRow['mobileno'], 'loan_disbursed', $vars, 'loan_disbursed:' . $ldid);
+        AppPushHelper::notifyCustomer(
+            $db_class,
+            (int)$cid,
+            'Loan Approved & Disbursed (₹' . number_format($da, 0) . ')',
+            'Your loan #' . $lid . ' of ₹' . number_format($da, 2) . ' has been approved and disbursed. Check your Repayment Schedule in the Devasena app.',
+            'loan'
+        );
     }
 } catch (Throwable $e) {
     $db_class->rollback();

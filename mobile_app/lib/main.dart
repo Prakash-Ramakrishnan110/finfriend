@@ -438,6 +438,37 @@ class _PassbookShellState extends State<PassbookShell> {
           ],
         ),
         actions: [
+          Stack(
+            alignment: Alignment.center,
+            children: [
+              IconButton(
+                icon: const Icon(Icons.notifications_none_rounded),
+                tooltip: _isTa ? 'அறிவிப்புகள்' : 'Notifications',
+                onPressed: () async {
+                  await Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => NotificationsScreen(initialTamil: _isTa)),
+                  );
+                  _load();
+                },
+              ),
+              if (((_data['unread_notifications'] ?? 0) as num).toInt() > 0)
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: DevasenaColors.brandRed,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '${((_data['unread_notifications'] ?? 0) as num).toInt()}',
+                      style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ),
+            ],
+          ),
           TextButton(
             onPressed: _toggleLanguage,
             child: Text(_isTa ? 'EN' : 'தமிழ்', style: const TextStyle(fontWeight: FontWeight.w700, color: DevasenaColors.brandRed)),
@@ -1509,7 +1540,7 @@ class _PassbookShellState extends State<PassbookShell> {
         ),
         const SizedBox(height: 12),
         const Center(
-          child: Text('Devasena Passbook v1.0.7', style: TextStyle(fontSize: 11, color: DevasenaColors.muted)),
+          child: Text('Devasena Passbook v1.0.8', style: TextStyle(fontSize: 11, color: DevasenaColors.muted)),
         ),
         const SizedBox(height: 16),
         ElevatedButton.icon(
@@ -2473,6 +2504,132 @@ class _LoanAgreementSignScreenState extends State<LoanAgreementSignScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class NotificationsScreen extends StatefulWidget {
+  final bool initialTamil;
+  const NotificationsScreen({super.key, this.initialTamil = false});
+
+  @override
+  State<NotificationsScreen> createState() => _NotificationsScreenState();
+}
+
+class _NotificationsScreenState extends State<NotificationsScreen> {
+  bool _loading = true;
+  List<Map<String, dynamic>> _items = [];
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final res = await ApiClient.get('notifications.php');
+      if (!mounted) return;
+      if (res['ok'] == true && res['items'] is List) {
+        _items = (res['items'] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        try {
+          await ApiClient.post('notifications.php', {'action': 'mark_read'});
+        } catch (_) {}
+      } else {
+        _error = (res['error'] ?? 'Could not load notifications').toString();
+      }
+    } catch (e) {
+      _error = 'Network error: $e';
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  IconData _iconFor(String cat) {
+    switch (cat) {
+      case 'loan':
+        return Icons.account_balance_wallet_outlined;
+      case 'support':
+        return Icons.support_agent_outlined;
+      case 'payment':
+        return Icons.receipt_long_outlined;
+      default:
+        return Icons.notifications_active_outlined;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isTa = widget.initialTamil;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(isTa ? 'அறிவிப்புகள்' : 'Notifications', style: const TextStyle(fontWeight: FontWeight.w800)),
+        actions: [
+          IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
+        ],
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator(color: DevasenaColors.brandRed))
+          : _error != null
+              ? Center(child: Text(_error!, style: const TextStyle(color: DevasenaColors.danger)))
+              : _items.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          isTa ? 'புதிய அறிவிப்புகள் இல்லை.' : 'No notifications yet.',
+                          style: const TextStyle(color: DevasenaColors.muted, fontSize: 15),
+                        ),
+                      ),
+                    )
+                  : RefreshIndicator(
+                      onRefresh: _load,
+                      child: ListView.builder(
+                        padding: const EdgeInsets.all(14),
+                        itemCount: _items.length,
+                        itemBuilder: (_, idx) {
+                          final n = _items[idx];
+                          final unread = n['is_read'] == false;
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: unread ? const Color(0xFFFEF2F2) : DevasenaColors.white,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: unread ? const Color(0xFFFECACA) : DevasenaColors.border),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                CircleAvatar(
+                                  radius: 18,
+                                  backgroundColor: DevasenaColors.bg,
+                                  child: Icon(_iconFor((n['category'] ?? '').toString()), size: 18, color: DevasenaColors.brandRed),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text((n['title'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                                      const SizedBox(height: 4),
+                                      Text((n['body'] ?? '').toString(), style: const TextStyle(fontSize: 13, height: 1.4, color: DevasenaColors.black)),
+                                      const SizedBox(height: 6),
+                                      Text((n['created_at'] ?? '').toString(), style: const TextStyle(fontSize: 11, color: DevasenaColors.muted)),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
     );
   }
 }

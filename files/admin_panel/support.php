@@ -1,6 +1,7 @@
 <?php
 include("admin-session-header.php");
 require_once("../library/support_helper.php");
+require_once("../library/AppPushHelper.php");
 ff_ensure_support_ticket_columns($db_class);
 
 $msg = '';
@@ -42,6 +43,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     [$status, $reply, $tid]
                 );
                 ff_audit_log($db_class, $utype, (int)$uid, 'ticket_updated', 'support_ticket', $tid, ['status' => $status]);
+                $tInfo = $db_class->fetchOnePrepared("SELECT sender_type, customer_id, subject FROM support_tickets WHERE ticket_id = ? LIMIT 1", [$tid]);
+                if ($tInfo && $tInfo['sender_type'] === 'customer' && (int)$tInfo['customer_id'] > 0) {
+                    $msgBody = $reply !== '' ? "Reply on '{$tInfo['subject']}': {$reply}" : "Your support ticket #{$tid} status is now: {$status}.";
+                    AppPushHelper::notifyCustomer($db_class, (int)$tInfo['customer_id'], "Support Update (#{$tid})", $msgBody, 'support');
+                }
                 $msg = "Ticket #$tid updated.";
             } else {
                 ff_deny_access($db_class, $utype, (int)$uid, 'Cannot update a support ticket outside your branch.', 'support_ticket', $tid);

@@ -151,8 +151,16 @@ $receipts = $db_class->fetchAllPrepared(
 $rzpKey = ff_env('RAZORPAY_KEY_ID', '');
 $upiId = trim(ff_env('DEVASENA_UPI_ID', ''));
 
+$unreadNotifs = 0;
+try {
+    $uRow = $db_class->fetchOnePrepared("SELECT COUNT(*) AS cnt FROM customer_notifications WHERE customer_id = ? AND is_read = 0", [$cid]);
+    $unreadNotifs = (int)($uRow['cnt'] ?? 0);
+} catch (Throwable $e) {
+}
+
 ff_json_out([
     'ok' => true,
+    'unread_notifications' => $unreadNotifs,
     'status' => $status,
     'kyc_percent' => $kycPercent,
     'rejected_docs' => $rejected,
