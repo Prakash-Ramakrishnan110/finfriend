@@ -168,8 +168,22 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                         ]
                     );
 
+                    $newCid = (int)$db_class->getPdo()->lastInsertId();
+                    require_once("../library/AppPushHelper.php");
+                    $emRes = AppPushHelper::notifyCustomer(
+                        $db_class,
+                        $newCid,
+                        'Welcome to Devasena — Account Activated',
+                        "Your Devasena Passbook account is ready.\nUsername (Mobile): {$v['mobileno']}\nDefault Password: {$defaultPwd}\nPlease sign in on the Devasena Android app and set your new password.",
+                        'account',
+                        true
+                    );
+                    $emMsg = !empty($emRes['email_ok'])
+                        ? " (Welcome email sent)"
+                        : " (Email not sent: " . ($emRes['email_error'] ?: 'no email') . ")";
+
                     ff_clear_kyc_draft($db_class, $draftRole, $draftOwner);
-                    header("Location: customer.php?status=" . urlencode("Customer created - " . $v['clientname']));
+                    header("Location: customer.php?status=" . urlencode("Customer created - " . $v['clientname'] . " | Password: " . $defaultPwd . $emMsg));
                     exit();
                 } catch (Throwable $e) {
                     $formErr = "Could not save customer: " . $e->getMessage();
