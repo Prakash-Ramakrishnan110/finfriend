@@ -43,9 +43,10 @@ class AppPushHelper
         string $body,
         string $category = 'general',
         bool $sendEmail = true
-    ): void {
+    ): array {
+        $result = ['email_ok' => false, 'email_error' => ''];
         if ($customerId <= 0) {
-            return;
+            return $result;
         }
         try {
             self::ensureTables($db);
@@ -77,12 +78,23 @@ class AppPushHelper
                         $title,
                         "<p>Hello <strong>{$safeName}</strong>,</p><p>{$safeBody}</p>"
                     );
-                    EmailService::send($email, (string)($cust['name'] ?? ''), "Devasena: {$title}", $html, $body);
+                    $emRes = EmailService::send($email, (string)($cust['name'] ?? ''), "Devasena: {$title}", $html, $body);
+                    $result['email_ok'] = !empty($emRes['ok']);
+                    $result['email_error'] = (string)($emRes['error'] ?? '');
+                    if (!$result['email_ok']) {
+                        error_log('Customer email send failed: ' . $result['email_error']);
+                    }
+                } else {
+                    $result['email_error'] = 'No valid email address on customer profile.';
                 }
             } catch (Throwable $e) {
+                $result['email_error'] = $e->getMessage();
                 error_log('Customer email notify failed: ' . $e->getMessage());
             }
+        } elseif ($sendEmail) {
+            $result['email_error'] = 'Email provider not configured in Railway Variables.';
         }
+        return $result;
     }
 
     private static function base64UrlEncode(string $data): string

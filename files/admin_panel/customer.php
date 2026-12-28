@@ -128,7 +128,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['request_loan_cid'])) 
         );
         $db_class->prepareAndExecute("DELETE FROM api_tokens WHERE user_type = 'customer' AND user_id = ?", [$rcid]);
         ff_audit_log($db_class, $utype, (int)$uid, 'customer_temp_password_reset', 'customer', $rcid, ['mobileno' => (string)$cRow['mobileno']]);
-        AppPushHelper::notifyCustomer(
+        $emRes = AppPushHelper::notifyCustomer(
             $db_class,
             $rcid,
             'Devasena — Temporary Password Reset',
@@ -136,10 +136,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['request_loan_cid'])) 
             'account',
             true
         );
+        $emStatus = !empty($emRes['email_ok'])
+            ? 'Email sent successfully.'
+            : 'Email NOT sent: ' . htmlspecialchars((string)($emRes['email_error'] ?? 'unknown error'));
         $reqNotice = "Temporary password reset for <strong>" . htmlspecialchars((string)$cRow['name']) . "</strong> &mdash; "
             . "App Username (Mobile): <code>" . htmlspecialchars((string)$cRow['mobileno']) . "</code> | "
-            . "Temporary Password: <code>" . htmlspecialchars($tempPwd) . "</code> "
-            . "(Customer will be asked to set a new password on first login.)";
+            . "Temporary Password: <code>" . htmlspecialchars($tempPwd) . "</code> ({$emStatus})";
     }
 } elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_customer_id'])) {
     if (!ff_verify_csrf()) {
@@ -255,7 +257,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['request_loan_cid'])) 
                     }
                     $db_class->prepareAndExecute("UPDATE account_requests SET status = 'approved' WHERE id = ?", [$reqId]);
                     ff_audit_log($db_class, $utype, $uid, 'account_request_approved', 'customer', $newCid, ['req_id' => $reqId, 'agent_id' => $agentId, 'branch_id' => $targetBranchId, 'must_change_password' => 1]);
-                    AppPushHelper::notifyCustomer(
+                    $emRes = AppPushHelper::notifyCustomer(
                         $db_class,
                         $newCid,
                         'Welcome to Devasena — Account Activated',
@@ -263,10 +265,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['request_loan_cid'])) 
                         'account',
                         true
                     );
+                    $emStatus = !empty($emRes['email_ok'])
+                        ? 'Welcome email sent.'
+                        : 'Email NOT sent: ' . htmlspecialchars((string)($emRes['email_error'] ?? 'unknown error'));
                     $reqNotice = "Customer account created for <strong>" . htmlspecialchars((string)$reqRow['name']) . "</strong> &mdash; "
                         . "App Username (Mobile): <code>" . htmlspecialchars($mob) . "</code> | "
                         . "Temporary Password: <code>" . htmlspecialchars($tempPwd) . "</code> "
-                        . "(Assigned to Agent #$agentId. Share this with the customer; the app will ask them to set a new password on first login.)";
+                        . "(Assigned to Agent #$agentId. {$emStatus})";
                 }
             }
         }

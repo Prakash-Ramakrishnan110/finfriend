@@ -163,7 +163,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $pwdNote = $hasCustomPwd
                 ? "Please sign in on the Devasena Android app using your password."
                 : "Please sign in on the Devasena Android app and set your new password.";
-            AppPushHelper::notifyCustomer(
+            $emRes = AppPushHelper::notifyCustomer(
                 $db_class,
                 $newCid,
                 'Welcome to Devasena — Account Activated',
@@ -171,9 +171,9 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 'account',
                 true
             );
-            $emailMsg = ($custEmail !== '' && filter_var($custEmail, FILTER_VALIDATE_EMAIL))
+            $emailMsg = !empty($emRes['email_ok'])
                 ? "Emailed to <code>" . htmlspecialchars($custEmail) . "</code>."
-                : "<strong>No email entered</strong> &mdash; share these login details manually with the customer.";
+                : "<strong>Email NOT sent:</strong> " . htmlspecialchars((string)($emRes['email_error'] ?? 'unknown error')) . " &mdash; share these login details manually.";
             $_SESSION['ff_new_cust_notice'] = "Customer account created for <strong>" . htmlspecialchars($custName) . "</strong> &mdash; "
                 . "App Username (Mobile): <code>" . htmlspecialchars($custMob) . "</code> | "
                 . "Default Password: <code>" . htmlspecialchars($rawPwd) . "</code> ({$emailMsg})";
