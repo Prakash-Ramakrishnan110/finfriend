@@ -433,19 +433,21 @@ function ff_mask_aadhaar(string $aadhaar): string
                     <tr style="background:rgba(220,38,38,0.03);">
                       <td data-label="#"><strong>#REQ-<?= (int)$ar['id'] ?></strong></td>
                       <td data-label="Customer">
-                        <strong style="font-size:14px; color:var(--ff-black);"><?= htmlspecialchars((string)$ar['name']) ?></strong>
-                        <div style="font-size:12px; color:var(--ff-muted); margin-top:2px;">
-                          <?= htmlspecialchars((string)$ar['mobileno']) ?> &middot; Aadhaar <?= htmlspecialchars(ff_mask_aadhaar((string)$ar['aadhar_no'])) ?>
-                        </div>
-                        <div style="font-size:11px; color:var(--ff-muted); margin-top:2px;">
-                          <?php if (!empty($ar['district_name'])): ?>
-                            <?= htmlspecialchars((string)$ar['district_name']) ?><?php if (!empty($ar['branch_name']) && $ar['branch_name'] !== $ar['district_name']): ?> (<?= htmlspecialchars((string)$ar['branch_name']) ?>)<?php endif; ?> &middot;
-                          <?php endif; ?>
-                          <?= htmlspecialchars((string)$ar['address']) ?> (<?= htmlspecialchars((string)$ar['pincode']) ?>)
+                        <div style="text-align:inherit;">
+                          <strong style="font-size:14px; color:var(--ff-black); display:block;"><?= htmlspecialchars((string)$ar['name']) ?></strong>
+                          <div style="font-size:12px; color:var(--ff-muted); margin-top:2px;">
+                            <?= htmlspecialchars((string)$ar['mobileno']) ?> &middot; Aadhaar <?= htmlspecialchars(ff_mask_aadhaar((string)$ar['aadhar_no'])) ?>
+                          </div>
+                          <div style="font-size:11px; color:var(--ff-muted); margin-top:2px;">
+                            <?php if (!empty($ar['district_name'])): ?>
+                              <?= htmlspecialchars((string)$ar['district_name']) ?><?php if (!empty($ar['branch_name']) && $ar['branch_name'] !== $ar['district_name']): ?> (<?= htmlspecialchars((string)$ar['branch_name']) ?>)<?php endif; ?> &middot;
+                            <?php endif; ?>
+                            <?= htmlspecialchars((string)$ar['address']) ?> (<?= htmlspecialchars((string)$ar['pincode']) ?>)
+                          </div>
                         </div>
                       </td>
                       <td data-label="Agent">
-                        <select name="agent_id" form="approveReqForm<?= (int)$ar['id'] ?>" class="form-select" style="width:100%; min-height:34px; font-size:12px;" required>
+                        <select id="agentSel<?= (int)$ar['id'] ?>" name="agent_id" form="approveReqForm<?= (int)$ar['id'] ?>" class="form-select" style="width:100%; min-height:34px; font-size:12px;">
                           <option value="">-- Assign Agent --</option>
                           <?php foreach ($branchAgents as $ag): ?>
                             <option value="<?= (int)$ag['agent_id'] ?>"><?= htmlspecialchars((string)$ag['name']) ?></option>
@@ -455,7 +457,7 @@ function ff_mask_aadhaar(string $aadhaar): string
                       <td data-label="Status"><span class="ff-badge ff-badge-warning">New App Request</span></td>
                       <td data-label="Actions">
                         <div style="display:flex; gap:6px; flex-wrap:nowrap; align-items:center;">
-                          <form id="approveReqForm<?= (int)$ar['id'] ?>" method="post" action="" style="display:inline;">
+                          <form id="approveReqForm<?= (int)$ar['id'] ?>" method="post" action="" style="display:inline;" onsubmit="var s=document.getElementById('agentSel<?= (int)$ar['id'] ?>'); if(!s || !s.value){ alert('Please select an Agent first before approving.'); if(s) s.focus(); return false; } return true;">
                             <?= ff_csrf_field() ?>
                             <input type="hidden" name="req_id" value="<?= (int)$ar['id'] ?>">
                             <input type="hidden" name="req_action" value="approve">
@@ -496,9 +498,11 @@ function ff_mask_aadhaar(string $aadhaar): string
                     <tr>
                       <td data-label="#" style="color:var(--ff-muted); font-size:13px;"><?= $idx + 1 ?></td>
                       <td data-label="Customer">
-                        <strong style="font-size:14px; color:var(--ff-black);"><?= htmlspecialchars((string)$c['name']) ?></strong>
-                        <div style="font-size:12px; color:var(--ff-muted); margin-top:3px; white-space:nowrap;">
-                          <?= htmlspecialchars((string)$c['mobileno']) ?> &middot; <?= htmlspecialchars(ff_mask_aadhaar((string)$c['aadhar_card_no'])) ?>
+                        <div>
+                          <strong style="font-size:14px; color:var(--ff-black); display:block;"><?= htmlspecialchars((string)$c['name']) ?></strong>
+                          <div style="font-size:12px; color:var(--ff-muted); margin-top:3px; white-space:nowrap;">
+                            <?= htmlspecialchars((string)$c['mobileno']) ?> &middot; <?= htmlspecialchars(ff_mask_aadhaar((string)$c['aadhar_card_no'])) ?>
+                          </div>
                         </div>
                       </td>
                       <td data-label="Agent">
