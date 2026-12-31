@@ -152,7 +152,7 @@ if ($filter === 'collected_today') {
                         </form>
                       </td>
                       <td data-label="Notes">
-                        <input type="text" id="noteVis<?= $lsid ?>" class="form-control" placeholder="Add note..." style="min-width:130px; min-height:34px; font-size:12px;">
+                        <input type="text" id="noteVis<?= $lsid ?>" class="form-control" placeholder="Add note..." style="width:100%; max-width:220px; min-height:34px; font-size:12px;">
                       </td>
                     </tr>
                   <?php endforeach; ?>

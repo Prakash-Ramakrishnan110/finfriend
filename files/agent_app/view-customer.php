@@ -206,10 +206,10 @@ $loans = $cust ? $db_class->fetchAllPrepared(
                                                 <?php else: ?>
                                                     <?php foreach ($loans as $l): ?>
                                                         <tr>
-                                                            <td class="fw-semibold">#<?php echo (int)$l['loan_id']; ?></td>
-                                                            <td><?php echo htmlspecialchars((string)$l['requested_date']); ?></td>
-                                                            <td class="text-end fw-semibold">₹<?php echo number_format((float)($l['amount'] ?? 4500), 2); ?></td>
-                                                            <td><span class="ff-badge ff-badge-info"><?php echo htmlspecialchars((string)($l['loan_status'] ?: $l['request_status'])); ?></span></td>
+                                                            <td data-label="Loan #" class="fw-semibold">#<?php echo (int)$l['loan_id']; ?></td>
+                                                            <td data-label="Date"><?php echo htmlspecialchars((string)$l['requested_date']); ?></td>
+                                                            <td data-label="Amount" class="text-end fw-semibold">₹<?php echo number_format((float)($l['amount'] ?? 4500), 2); ?></td>
+                                                            <td data-label="Status"><span class="ff-badge ff-badge-info"><?php echo htmlspecialchars((string)($l['loan_status'] ?: $l['request_status'])); ?></span></td>
                                                         </tr>
                                                     <?php endforeach; ?>
                                                 <?php endif; ?>

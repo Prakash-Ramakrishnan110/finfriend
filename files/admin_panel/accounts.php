@@ -341,47 +341,49 @@ if ($isSuperAdmin) {
 
           <section class="ff-card" style="margin-bottom:16px;">
             <form method="get" action="" style="display:flex; gap:10px; flex-wrap:wrap; align-items:end;">
-              <div>
+              <div style="flex:1 1 140px;">
                 <label style="display:block; font-size:12px; font-weight:600; color:var(--ff-muted); margin-bottom:4px;">Date</label>
-                <input type="date" name="date" value="<?= htmlspecialchars($selectedDate) ?>" class="form-control" style="width:auto;">
+                <input type="date" name="date" value="<?= htmlspecialchars($selectedDate) ?>" class="form-control">
               </div>
-              <div>
+              <div style="flex:1 1 140px;">
                 <label style="display:block; font-size:12px; font-weight:600; color:var(--ff-muted); margin-bottom:4px;">District</label>
-                <select name="district_id" class="form-select" style="min-width:140px;">
+                <select name="district_id" class="form-select">
                   <option value="0">All Districts</option>
                   <?php foreach ($districts as $dist): ?>
                     <option value="<?= (int)$dist['district_id'] ?>" <?= $fDistrict === (int)$dist['district_id'] ? 'selected' : '' ?>><?= htmlspecialchars((string)$dist['name']) ?></option>
                   <?php endforeach; ?>
                 </select>
               </div>
-              <div>
+              <div style="flex:1 1 140px;">
                 <label style="display:block; font-size:12px; font-weight:600; color:var(--ff-muted); margin-bottom:4px;">Branch</label>
-                <select name="branch_id" class="form-select" style="min-width:140px;">
+                <select name="branch_id" class="form-select">
                   <option value="0">All Branches</option>
                   <?php foreach ($branchesAll as $br): ?>
                     <option value="<?= (int)$br['branch_id'] ?>" <?= $fBranch === (int)$br['branch_id'] ? 'selected' : '' ?>><?= htmlspecialchars((string)$br['name']) ?></option>
                   <?php endforeach; ?>
                 </select>
               </div>
-              <div>
+              <div style="flex:1 1 140px;">
                 <label style="display:block; font-size:12px; font-weight:600; color:var(--ff-muted); margin-bottom:4px;">Agent</label>
-                <select name="agent_id" class="form-select" style="min-width:140px;">
+                <select name="agent_id" class="form-select">
                   <option value="0">All Agents</option>
                   <?php foreach ($agentsAll as $ag): ?>
                     <option value="<?= (int)$ag['agent_id'] ?>" <?= $fAgent === (int)$ag['agent_id'] ? 'selected' : '' ?>><?= htmlspecialchars((string)$ag['name']) ?></option>
                   <?php endforeach; ?>
                 </select>
               </div>
-              <div style="flex:1; min-width:170px;">
+              <div style="flex:2 1 180px;">
                 <label style="display:block; font-size:12px; font-weight:600; color:var(--ff-muted); margin-bottom:4px;">Search Customer</label>
                 <input type="text" name="q" value="<?= htmlspecialchars($fSearch) ?>" placeholder="Name or mobile..." class="form-control">
               </div>
-              <button type="submit" class="ff-btn ff-btn-primary">Filter</button>
-              <a href="accounts.php" class="ff-btn ff-btn-outline">Reset</a>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <button type="submit" class="ff-btn ff-btn-primary">Filter</button>
+                <a href="accounts.php" class="ff-btn ff-btn-outline">Reset</a>
+              </div>
             </form>
           </section>
 
-          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(360px, 1fr)); gap:16px; align-items:start;">
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap:16px; align-items:start;">
             <!-- LEFT SIDE: Today's Finance Collection -->
             <section class="ff-card">
               <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
@@ -389,7 +391,7 @@ if ($isSuperAdmin) {
                 <span class="ff-badge ff-badge-success" style="font-size:14px; padding:6px 12px;">₹<?= number_format($todayGrandTotal, 2) ?></span>
               </div>
 
-              <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:10px; margin-bottom:16px;">
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:10px; margin-bottom:16px;">
                 <div style="padding:12px; border:1px solid var(--ff-border); border-radius:10px; background:#F9FAFB;">
                   <div style="font-size:12px; color:var(--ff-muted);">Installment Collections</div>
                   <div style="font-size:18px; font-weight:800; color:var(--ff-black);">₹<?= number_format($todayPrincipalAmt, 2) ?></div>
@@ -520,7 +522,7 @@ if ($isSuperAdmin) {
           <!-- Bank Statement Merge / Compare -->
           <section class="ff-card" style="margin-bottom:16px;">
             <h2 style="margin:0 0 12px; font-size:16px; font-weight:700;">Bank Statement Merge &amp; Date-Wise Compare</h2>
-            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:14px; margin-bottom:16px;">
+            <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap:14px; margin-bottom:16px;">
               <form method="post" action="" style="display:flex; gap:8px; flex-wrap:wrap; align-items:end; padding:12px; border:1px solid var(--ff-border); border-radius:10px;">
                 <?= ff_csrf_field() ?>
                 <input type="hidden" name="action" value="add_bank_row">
