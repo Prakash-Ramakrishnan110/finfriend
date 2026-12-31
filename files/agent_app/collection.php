@@ -113,31 +113,78 @@ if ($filter === 'collected_today') {
           <?php else: ?>
             <div class="ff-table-wrap">
               <table class="ff-table">
-                <thead><tr><th>Customer</th><th>Mobile</th><th>Due Date</th><th>Base</th><th>Fine</th><th>Total</th><th>Action</th></tr></thead>
+                <thead><tr><th>Customer</th><th>Mobile</th><th>Total (Base + Fine)</th><th>Collection</th><th>Notes</th></tr></thead>
                 <tbody>
                   <?php foreach ($dues as $d):
+                      $lsid = (int)$d['loan_schedule_id'];
                       $dueIso = str_replace('/', '-', $d['loan_due_date']);
                       $baseDue = (float)$d['loan_due_amount'];
                       $calc = LoanCalculator::calculateOverdueFine($dueIso, $todayIso, LoanCalculator::DEFAULT_FINE_PER_DAY, $baseDue);
                       $hasApprovedFine = ($d['fine_request_status'] === 'Approved' && (float)$d['fine_approved_amount'] >= $baseDue);
-                      $totalPayable = $hasApprovedFine ? round((float)$d['fine_approved_amount'], 2) : $calc['total_amount'];
-                      $effectiveFine = $hasApprovedFine ? max(0.0, round($totalPayable - $baseDue, 2)) : $calc['fine_amount'];
+                      $effectiveFine = $hasApprovedFine ? max(0.0, round((float)$d['fine_approved_amount'] - $baseDue, 2)) : $calc['fine_amount'];
+                      $totalPayable = round($baseDue + $effectiveFine, 2);
                   ?>
                     <tr>
-                      <td data-label="Customer"><strong><?= htmlspecialchars((string)$d['customer_name']) ?></strong></td>
+                      <td data-label="Customer">
+                        <strong><?= htmlspecialchars((string)$d['customer_name']) ?></strong>
+                        <div style="font-size:11px; color:var(--ff-muted);">Due: <?= htmlspecialchars(date('d M Y', strtotime($dueIso))) ?></div>
+                      </td>
                       <td data-label="Mobile"><?= htmlspecialchars((string)$d['mobileno']) ?></td>
-                      <td data-label="Due Date"><?= htmlspecialchars(date('d M Y', strtotime($dueIso))) ?></td>
-                      <td data-label="Base">₹<?= number_format($baseDue, 2) ?></td>
-                      <td data-label="Fine">₹<?= number_format($effectiveFine, 2) ?></td>
-                      <td data-label="Total"><strong>₹<?= number_format($totalPayable, 2) ?></strong></td>
-                      <td data-label="Action">
-                        <a href="collection-confirm.php?lsid=<?= (int)$d['loan_schedule_id'] ?>&fd=<?= (int)$calc['fine_days'] ?>&fa=<?= $effectiveFine ?>&ta=<?= $totalPayable ?>&pt=cash&tid=" class="ff-btn ff-btn-success" style="min-height:34px; font-size:13px;" onclick="return confirm('Confirm Cash collection of ₹<?= number_format($totalPayable, 2) ?>?');">Collect Cash</a>
+                      <td data-label="Total (Base + Fine)">
+                        <div style="display:flex; flex-direction:column; gap:4px;">
+                          <div><strong id="totLabel<?= $lsid ?>">₹<?= number_format($totalPayable, 2) ?></strong> <span style="font-size:11px; color:var(--ff-muted);">(Base ₹<?= number_format($baseDue, 0) ?>)</span></div>
+                          <div style="display:flex; align-items:center; gap:4px;">
+                            <span style="font-size:11px; color:var(--ff-muted);">Fine ₹</span>
+                            <input type="number" step="1" min="0" value="<?= (float)$effectiveFine ?>" data-base="<?= $baseDue ?>" data-lsid="<?= $lsid ?>" class="form-control ff-fine-input" style="width:84px; min-height:30px; padding:2px 6px; font-size:12px;">
+                          </div>
+                        </div>
+                      </td>
+                      <td data-label="Collection">
+                        <form method="post" action="collection-confirm.php" class="ff-collect-form" data-lsid="<?= $lsid ?>" style="margin:0;">
+                          <input type="hidden" name="lsid" value="<?= $lsid ?>">
+                          <input type="hidden" name="fd" value="<?= (int)$calc['fine_days'] ?>">
+                          <input type="hidden" name="fa" id="faIn<?= $lsid ?>" value="<?= $effectiveFine ?>">
+                          <input type="hidden" name="ta" id="taIn<?= $lsid ?>" value="<?= $totalPayable ?>">
+                          <input type="hidden" name="pt" value="cash">
+                          <input type="hidden" name="tid" value="">
+                          <input type="hidden" name="notes" id="notesHidden<?= $lsid ?>" value="">
+                          <button type="submit" class="ff-btn ff-btn-success" style="min-height:34px; font-size:13px; white-space:nowrap;">Collect Cash</button>
+                        </form>
+                      </td>
+                      <td data-label="Notes">
+                        <input type="text" id="noteVis<?= $lsid ?>" class="form-control" placeholder="Add note..." style="min-width:130px; min-height:34px; font-size:12px;">
                       </td>
                     </tr>
                   <?php endforeach; ?>
                 </tbody>
               </table>
             </div>
+            <script>
+              (function () {
+                document.querySelectorAll('.ff-fine-input').forEach(function (inp) {
+                  inp.addEventListener('input', function () {
+                    var lsid = inp.getAttribute('data-lsid');
+                    var base = parseFloat(inp.getAttribute('data-base') || '0') || 0;
+                    var fine = Math.max(0, parseFloat(inp.value || '0') || 0);
+                    var tot = base + fine;
+                    document.getElementById('faIn' + lsid).value = fine.toFixed(2);
+                    document.getElementById('taIn' + lsid).value = tot.toFixed(2);
+                    document.getElementById('totLabel' + lsid).textContent = '₹' + tot.toFixed(2);
+                  });
+                });
+                document.querySelectorAll('.ff-collect-form').forEach(function (f) {
+                  f.addEventListener('submit', function (e) {
+                    var lsid = f.getAttribute('data-lsid');
+                    var noteEl = document.getElementById('noteVis' + lsid);
+                    document.getElementById('notesHidden' + lsid).value = noteEl ? noteEl.value.trim() : '';
+                    var ta = document.getElementById('taIn' + lsid).value;
+                    if (!confirm('Confirm Cash collection of ₹' + ta + '?')) {
+                      e.preventDefault();
+                    }
+                  });
+                });
+              })();
+            </script>
           <?php endif; ?>
         </section>
         <?php endif; ?>

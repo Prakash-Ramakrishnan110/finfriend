@@ -1,5 +1,7 @@
 <?php
 include("admin-session-header.php");
+require_once("../library/accounts_helper.php");
+ff_ensure_accounts_schema($db_class);
 
 $timezone = new DateTimeZone("Asia/Kolkata");
 $date = new DateTime('now', $timezone);
@@ -12,6 +14,7 @@ $fa = round((float)($_REQUEST["fa"] ?? 0), 2);
 $ta = round((float)($_REQUEST["ta"] ?? 0), 2);
 $pt = (string)($_REQUEST["pt"] ?? '');
 $tid = (string)($_REQUEST["tid"] ?? '');
+$notes = substr(trim((string)($_REQUEST["notes"] ?? '')), 0, 250);
 
 $db_class->beginTransaction();
 try {
@@ -29,8 +32,8 @@ try {
     }
 
     $db_class->prepareAndExecute(
-        "UPDATE loan_schedule SET loan_payment_status = 'Paid', loan_payment_type = ?, fine_days = ?, loan_fine_amount = ?, total_amount = ?, loan_paid_date = ?, loan_paid_time = ?, loan_paid_by = ?, loan_paid_by_id = ? WHERE loan_schedule_id = ?",
-        [$pt, $fd, $fa, $ta, $d, $t, $utype, $uid, $lsid]
+        "UPDATE loan_schedule SET loan_payment_status = 'Paid', loan_payment_type = ?, fine_days = ?, loan_fine_amount = ?, total_amount = ?, loan_paid_date = ?, loan_paid_time = ?, loan_paid_by = ?, loan_paid_by_id = ?, content = ? WHERE loan_schedule_id = ?",
+        [$pt, $fd, $fa, $ta, $d, $t, $utype, $uid, $notes, $lsid]
     );
 
     $ldid = (int)$sched['loan_disbursed_id'];
@@ -46,7 +49,7 @@ try {
     }
 
     $db_class->prepareAndExecute(
-        "INSERT INTO loan_collection (loan_schedule_id, loan_id, customer_id, loan_requested_by, loan_request_by_id, loan_disbursed_id, loan_payment_status, loan_payment_type, fine_days, fine_amount, total_amount, loan_paid_date, loan_paid_time, loan_paid_by, loan_paid_by_id, collection_status, collection_by, collection_by_id, collection_date, collection_time, transaction_id, branch_id) VALUES (?, ?, ?, ?, ?, ?, 'Paid', ?, ?, ?, ?, ?, ?, ?, ?, 'paid', ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO loan_collection (loan_schedule_id, loan_id, customer_id, loan_requested_by, loan_request_by_id, loan_disbursed_id, loan_payment_status, loan_payment_type, fine_days, fine_amount, total_amount, loan_paid_date, loan_paid_time, loan_paid_by, loan_paid_by_id, collection_status, collection_by, collection_by_id, collection_date, collection_time, transaction_id, branch_id, notes) VALUES (?, ?, ?, ?, ?, ?, 'Paid', ?, ?, ?, ?, ?, ?, ?, ?, 'paid', ?, ?, ?, ?, ?, ?, ?)",
         [
             $lsid,
             $sched['loan_id'],
@@ -67,7 +70,8 @@ try {
             $d,
             $t,
             $tid,
-            $agent_branch_id
+            $agent_branch_id,
+            $notes
         ]
     );
 
