@@ -77,25 +77,61 @@ if ($isSuperAdmin) {
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $selectedDate)) {
         $selectedDate = $todayIso;
     }
+    $fDistrict = (int)($_GET['district_id'] ?? 0);
+    $fBranch = (int)($_GET['branch_id'] ?? 0);
+    $fAgent = (int)($_GET['agent_id'] ?? 0);
+    $fSearch = trim((string)($_GET['q'] ?? ''));
 
+    $districts = $db_class->fetchAllPrepared("SELECT district_id, name FROM districts ORDER BY name ASC");
+    $branchesAll = $db_class->fetchAllPrepared("SELECT branch_id, name, district_id FROM branch ORDER BY name ASC");
+    $agentsAll = $db_class->fetchAllPrepared("SELECT agent_id, name, branch_id FROM agent ORDER BY name ASC");
+
+    // Shared filter builder for customer/branch/agent/search
+    $buildWhere = function (string $branchCol, string $agentCol, string $custAlias) use ($fDistrict, $fBranch, $fAgent, $fSearch): array {
+        $conds = [];
+        $params = [];
+        if ($fDistrict > 0) {
+            $conds[] = "EXISTS (SELECT 1 FROM branch fb WHERE fb.branch_id = {$branchCol} AND fb.district_id = ?)";
+            $params[] = $fDistrict;
+        }
+        if ($fBranch > 0) {
+            $conds[] = "{$branchCol} = ?";
+            $params[] = $fBranch;
+        }
+        if ($fAgent > 0) {
+            $conds[] = "{$agentCol} = ?";
+            $params[] = $fAgent;
+        }
+        if ($fSearch !== '') {
+            $like = '%' . $fSearch . '%';
+            $conds[] = "({$custAlias}.name LIKE ? OR {$custAlias}.mobileno LIKE ?)";
+            $params[] = $like;
+            $params[] = $like;
+        }
+        return [empty($conds) ? '' : (' AND ' . implode(' AND ', $conds)), $params];
+    };
+
+    [$colWhere, $colParams] = $buildWhere('lc.branch_id', 'c.agent_id', 'c');
     $todayCols = $db_class->fetchAllPrepared(
         "SELECT lc.loan_collection_id, lc.loan_id, lc.total_amount, lc.fine_amount, lc.loan_payment_type, lc.loan_paid_time, lc.notes,
                 c.name AS customer_name, c.mobileno, b.name AS branch_name
          FROM loan_collection lc
          LEFT JOIN customer c ON c.customer_id = lc.customer_id
          LEFT JOIN branch b ON b.branch_id = lc.branch_id
-         WHERE lc.loan_paid_date = ?
+         WHERE lc.loan_paid_date = ?{$colWhere}
          ORDER BY lc.loan_collection_id DESC",
-        [$selectedDate]
+        array_merge([$selectedDate], $colParams)
     );
+
+    [$aciWhere, $aciParams] = $buildWhere('aci.branch_id', 'aci.agent_id', 'c');
     $todayReloans = $db_class->fetchAllPrepared(
         "SELECT aci.*, c.name AS customer_name, c.mobileno, b.name AS branch_name
          FROM account_cash_in aci
          LEFT JOIN customer c ON c.customer_id = aci.customer_id
          LEFT JOIN branch b ON b.branch_id = aci.branch_id
-         WHERE aci.entry_date = ?
+         WHERE aci.entry_date = ?{$aciWhere}
          ORDER BY aci.cash_in_id DESC",
-        [$selectedDate]
+        array_merge([$selectedDate], $aciParams)
     );
 
     $todayCollectionAmt = 0.0;
@@ -114,9 +150,38 @@ if ($isSuperAdmin) {
     }
     $todayGrandTotal = $todayCollectionAmt + $todayReloanAmt;
 
-    $companyOutstanding = ff_get_company_outstanding($db_class);
+    // Filtered Outstanding
+    $outConds = ["ls.loan_payment_status = 'pending'"];
+    $outParams = [];
+    if ($fDistrict > 0) {
+        $outConds[] = "EXISTS (SELECT 1 FROM branch fb WHERE fb.branch_id = ls.branch_id AND fb.district_id = ?)";
+        $outParams[] = $fDistrict;
+    }
+    if ($fBranch > 0) {
+        $outConds[] = "ls.branch_id = ?";
+        $outParams[] = $fBranch;
+    }
+    if ($fAgent > 0) {
+        $outConds[] = "c.agent_id = ?";
+        $outParams[] = $fAgent;
+    }
+    if ($fSearch !== '') {
+        $like = '%' . $fSearch . '%';
+        $outConds[] = "(c.name LIKE ? OR c.mobileno LIKE ?)";
+        $outParams[] = $like;
+        $outParams[] = $like;
+    }
+    $outRow = $db_class->fetchOnePrepared(
+        "SELECT COALESCE(SUM(ls.loan_due_amount), 0) AS pending_total
+         FROM loan_schedule ls
+         LEFT JOIN customer c ON c.customer_id = ls.customer_id
+         WHERE " . implode(' AND ', $outConds),
+        $outParams
+    );
+    $companyOutstanding = round((float)($outRow['pending_total'] ?? 0), 2);
 
     // Right side: Loaned customers (₹4,500 loan each, ₹5,000 receivable)
+    [$ldWhere, $ldParams] = $buildWhere('ld.branch_id', 'c.agent_id', 'c');
     $loanedCustomers = $db_class->fetchAllPrepared(
         "SELECT ld.loan_disbursed_id, ld.loan_id, ld.disbursed_date, ld.disbursed_amount, ld.status,
                 c.customer_id, c.name AS customer_name, c.mobileno, b.name AS branch_name,
@@ -125,9 +190,10 @@ if ($isSuperAdmin) {
          FROM loan_disbursed ld
          INNER JOIN customer c ON c.customer_id = ld.customer_id
          LEFT JOIN branch b ON b.branch_id = ld.branch_id
-         WHERE ld.deleted_at IS NULL AND ld.status = 'disbursed'
+         WHERE ld.deleted_at IS NULL AND ld.status = 'disbursed'{$ldWhere}
          ORDER BY ld.loan_disbursed_id DESC
-         LIMIT 200"
+         LIMIT 200",
+        $ldParams
     );
 } else {
     // Normal / District Admin: All Cash-In entries + Date-wise Bank Statement Merge/Compare
@@ -271,11 +337,49 @@ if ($isSuperAdmin) {
               <h1 style="margin:0; font-size:20px; font-weight:700; color:var(--ff-black);">Super Admin Accounts</h1>
               <div style="font-size:13px; color:var(--ff-muted);">Today's finance collection &amp; active ₹4,500 loaned customers</div>
             </div>
-            <form method="get" action="" style="display:flex; gap:8px; align-items:center;">
-              <input type="date" name="date" value="<?= htmlspecialchars($selectedDate) ?>" class="form-control" style="width:auto;">
-              <button type="submit" class="ff-btn ff-btn-primary">View Date</button>
-            </form>
           </div>
+
+          <section class="ff-card" style="margin-bottom:16px;">
+            <form method="get" action="" style="display:flex; gap:10px; flex-wrap:wrap; align-items:end;">
+              <div>
+                <label style="display:block; font-size:12px; font-weight:600; color:var(--ff-muted); margin-bottom:4px;">Date</label>
+                <input type="date" name="date" value="<?= htmlspecialchars($selectedDate) ?>" class="form-control" style="width:auto;">
+              </div>
+              <div>
+                <label style="display:block; font-size:12px; font-weight:600; color:var(--ff-muted); margin-bottom:4px;">District</label>
+                <select name="district_id" class="form-select" style="min-width:140px;">
+                  <option value="0">All Districts</option>
+                  <?php foreach ($districts as $dist): ?>
+                    <option value="<?= (int)$dist['district_id'] ?>" <?= $fDistrict === (int)$dist['district_id'] ? 'selected' : '' ?>><?= htmlspecialchars((string)$dist['name']) ?></option>
+                  <?php endforeach; ?>
+                </select>
+              </div>
+              <div>
+                <label style="display:block; font-size:12px; font-weight:600; color:var(--ff-muted); margin-bottom:4px;">Branch</label>
+                <select name="branch_id" class="form-select" style="min-width:140px;">
+                  <option value="0">All Branches</option>
+                  <?php foreach ($branchesAll as $br): ?>
+                    <option value="<?= (int)$br['branch_id'] ?>" <?= $fBranch === (int)$br['branch_id'] ? 'selected' : '' ?>><?= htmlspecialchars((string)$br['name']) ?></option>
+                  <?php endforeach; ?>
+                </select>
+              </div>
+              <div>
+                <label style="display:block; font-size:12px; font-weight:600; color:var(--ff-muted); margin-bottom:4px;">Agent</label>
+                <select name="agent_id" class="form-select" style="min-width:140px;">
+                  <option value="0">All Agents</option>
+                  <?php foreach ($agentsAll as $ag): ?>
+                    <option value="<?= (int)$ag['agent_id'] ?>" <?= $fAgent === (int)$ag['agent_id'] ? 'selected' : '' ?>><?= htmlspecialchars((string)$ag['name']) ?></option>
+                  <?php endforeach; ?>
+                </select>
+              </div>
+              <div style="flex:1; min-width:170px;">
+                <label style="display:block; font-size:12px; font-weight:600; color:var(--ff-muted); margin-bottom:4px;">Search Customer</label>
+                <input type="text" name="q" value="<?= htmlspecialchars($fSearch) ?>" placeholder="Name or mobile..." class="form-control">
+              </div>
+              <button type="submit" class="ff-btn ff-btn-primary">Filter</button>
+              <a href="accounts.php" class="ff-btn ff-btn-outline">Reset</a>
+            </form>
+          </section>
 
           <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(360px, 1fr)); gap:16px; align-items:start;">
             <!-- LEFT SIDE: Today's Finance Collection -->
