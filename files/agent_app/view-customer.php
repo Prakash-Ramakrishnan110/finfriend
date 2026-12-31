@@ -73,9 +73,27 @@ $loans = $cust ? $db_class->fetchAllPrepared(
                                     <h1>Customer Profile</h1>
                                     <p>KYC status, contact details, and loan history</p>
                                 </div>
-                                <div class="d-flex gap-2">
-                                    <?php if ($cust): ?>
-                                        <a href="request-loan.php?customer_id=<?php echo (int)$cust['customer_id']; ?>" class="ff-btn ff-btn-brand ff-btn-sm">Request Loan</a>
+                                <div class="d-flex gap-2 flex-wrap">
+                                    <?php if ($cust):
+                                        $hasActiveDisb = false;
+                                        foreach ($loans as $ln) {
+                                            if (strtolower((string)($ln['loan_status'] ?? '')) === 'sold' || strtolower((string)($ln['request_status'] ?? '')) === 'approved') {
+                                                $chkDisb = $db_class->fetchOnePrepared("SELECT loan_disbursed_id FROM loan_disbursed WHERE customer_id = ? AND status = 'disbursed' AND deleted_at IS NULL LIMIT 1", [(int)$cust['customer_id']]);
+                                                $hasActiveDisb = ($chkDisb !== null);
+                                                break;
+                                            }
+                                        }
+                                        $chkPend = $db_class->fetchOnePrepared("SELECT loan_request_id FROM loan_request WHERE customer_id = ? AND request_status = 'Requested' LIMIT 1", [(int)$cust['customer_id']]);
+                                    ?>
+                                        <?php if ($hasActiveDisb && $chkPend === null): ?>
+                                            <form method="post" action="reloan.php" style="display:inline;" onsubmit="return confirm('Trigger Re-loan (₹500) for this customer?');">
+                                                <?php echo ff_csrf_field(); ?>
+                                                <input type="hidden" name="customer_id" value="<?php echo (int)$cust['customer_id']; ?>">
+                                                <button type="submit" class="ff-btn ff-btn-brand ff-btn-sm">Re-loan (₹500)</button>
+                                            </form>
+                                        <?php else: ?>
+                                            <a href="request-loan.php?customer_id=<?php echo (int)$cust['customer_id']; ?>" class="ff-btn ff-btn-brand ff-btn-sm">Request Loan</a>
+                                        <?php endif; ?>
                                     <?php endif; ?>
                                     <a href="customer.php" class="ff-btn ff-btn-outline ff-btn-sm"><i class="fe fe-arrow-left"></i> Back</a>
                                 </div>
